@@ -1,0 +1,6 @@
+/vendor/
+/.env
+/storage/logs/*.log
+/storage/sessions/*
+!/storage/sessions/.gitignore
+.DS_Store

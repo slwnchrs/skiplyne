@@ -1,0 +1,182 @@
+<?php
+/**
+ * Cart and checkout.
+ *
+ * The server renders the live catalogue, pickup slots and the form shell; the
+ * browser owns the cart lines and reconciles them against the catalogue in
+ * public/assets/js/cart.js before submitting.
+ *
+ * @var array<string, array{id: int, name: string, price: float, stock: int, available: bool, category: string}> $catalogue
+ * @var list<array{value: string, label: string, date: string, time: string}> $pickupSlots
+ * @var int    $maxItems
+ * @var string $storageKey
+ * @var string $today
+ */
+
+use App\Helpers\Sanitizer;
+
+$cartConfig = [
+    'storageKey' => $storageKey,
+    'maxItems' => $maxItems,
+    'currencySymbol' => (string) config('app.canteen.currency_symbol', '₦'),
+    'catalogue' => $catalogue,
+];
+
+$configJson = json_encode(
+    $cartConfig,
+    JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
+) ?: '{}';
+?>
+<div class="container">
+    <header class="page-head">
+        <div>
+            <p class="eyebrow">
+                <span class="eyebrow__dot" aria-hidden="true"></span>
+                Checkout &middot; <?= e(date('D j M', strtotime($today))) ?>
+            </p>
+            <h1>Your lunch cart</h1>
+            <p class="page-head__lede">
+                Review your items, pick a pickup slot and confirm. Stock is reserved only
+                when you place the order, so it is worth checking out promptly.
+            </p>
+        </div>
+        <a class="btn btn--ghost" href="<?= e(url('menu')) ?>">Add more items</a>
+    </header>
+
+    <div class="cart-layout" data-cart-page>
+        <section class="panel cart-panel" aria-labelledby="cart-lines-heading">
+            <div class="panel__head">
+                <div>
+                    <p class="panel__eyebrow">Step 1 of 2</p>
+                    <h2 id="cart-lines-heading">Your items</h2>
+                </div>
+                <span class="badge badge--neutral" data-cart-count hidden>0</span>
+            </div>
+
+            <div class="cart-notices" data-cart-notices role="status" aria-live="polite" hidden></div>
+
+            <div class="cart-empty" data-cart-empty hidden>
+                <span class="cart-empty__icon" aria-hidden="true">&#128722;</span>
+                <h3>Your cart is empty</h3>
+                <p class="muted">
+                    Browse today&rsquo;s menu and add a few dishes. Sold-out items cannot be
+                    added, and everything is checked again when you place the order.
+                </p>
+                <a class="btn btn--primary" href="<?= e(url('menu')) ?>">Browse the menu</a>
+            </div>
+
+            <ul class="cart-lines" data-cart-lines></ul>
+
+            <template id="cart-line-template">
+                <li class="cart-line">
+                    <div class="cart-line__main">
+                        <span class="cart-line__avatar" data-line-initials aria-hidden="true"></span>
+                        <div class="cart-line__text">
+                            <h3 data-line-name></h3>
+                            <p class="cart-line__meta">
+                                <span data-line-price></span> each
+                                <span class="cart-line__dot" aria-hidden="true">&middot;</span>
+                                <span data-line-stock></span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="cart-line__qty">
+                        <button type="button" class="qty-btn" data-line-decrease aria-label="Decrease quantity">&minus;</button>
+                        <input
+                            class="qty-input"
+                            type="number"
+                            min="1"
+                            step="1"
+                            inputmode="numeric"
+                            data-line-qty
+                            aria-label="Quantity"
+                        >
+                        <button type="button" class="qty-btn" data-line-increase aria-label="Increase quantity">+</button>
+                    </div>
+
+                    <div class="cart-line__total">
+                        <strong data-line-total></strong>
+                        <button type="button" class="link-button" data-line-remove>Remove</button>
+                    </div>
+                </li>
+            </template>
+        </section>
+
+        <aside class="panel cart-summary" aria-labelledby="cart-summary-heading">
+            <p class="panel__eyebrow">Step 2 of 2</p>
+            <h2 id="cart-summary-heading">Pickup &amp; total</h2>
+
+            <dl class="cart-totals">
+                <div>
+                    <dt>Items</dt>
+                    <dd data-cart-summary-count>0</dd>
+                </div>
+                <div>
+                    <dt>Subtotal</dt>
+                    <dd data-cart-subtotal><?= e(money(0)) ?></dd>
+                </div>
+                <div class="cart-totals__grand">
+                    <dt>Total</dt>
+                    <dd data-cart-total><?= e(money(0)) ?></dd>
+                </div>
+            </dl>
+
+            <form method="post" action="<?= e(url('orders')) ?>" class="cart-form" data-cart-form>
+                <?= Sanitizer::csrfField() ?>
+
+                <div class="form-field">
+                    <label for="pickup_time">Pickup time</label>
+                    <select id="pickup_time" name="pickup_time" class="input" required>
+                        <?php foreach ($pickupSlots as $slot): ?>
+                            <option value="<?= e($slot['value']) ?>"><?= e($slot['label']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <p class="form-hint">
+                        Slots are every
+                        <?= e((string) config('app.canteen.pickup_slot_minutes', 15)) ?>
+                        minutes. Pick the time you expect to reach the counter.
+                    </p>
+                </div>
+
+                <div class="form-field">
+                    <label for="notes">Notes for the kitchen <span class="muted">(optional)</span></label>
+                    <textarea
+                        id="notes"
+                        name="notes"
+                        class="input"
+                        rows="3"
+                        maxlength="500"
+                        placeholder="Allergies, no pepper, cutlery…"
+                    ></textarea>
+                </div>
+
+                <div data-cart-hidden-lines></div>
+
+                <p class="form-error" data-cart-error hidden></p>
+
+                <button type="submit" class="btn btn--primary btn--block" data-cart-submit disabled>
+                    Place order
+                </button>
+
+                <p class="form-hint">
+                    You will get an order number and a receipt as soon as it is placed.
+                </p>
+            </form>
+
+            <p class="muted cart-summary__limit">
+                Up to <?= e((string) $maxItems) ?> items per order.
+                Prices are confirmed on the server at checkout.
+            </p>
+        </aside>
+    </div>
+
+    <noscript>
+        <div class="alert alert--warning">
+            Your cart lives in this browser and needs JavaScript to work. Enable JavaScript
+            to build a cart and place an order.
+        </div>
+    </noscript>
+
+    <script type="application/json" id="cart-config"><?= $configJson ?></script>
+</div>

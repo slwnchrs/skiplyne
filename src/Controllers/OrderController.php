@@ -1,0 +1,217 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Helpers\Auth;
+use App\Helpers\Flash;
+use App\Helpers\HttpException;
+use App\Helpers\Logger;
+use App\Helpers\Request;
+use App\Helpers\Response;
+use App\Helpers\Sanitizer;
+use App\Helpers\View;
+use App\Models\MenuItem;
+use App\Models\Order;
+use InvalidArgumentException;
+use Throwable;
+
+/**
+ * Student / teacher cart, checkout and order history.
+ *
+ * The cart itself lives in localStorage; this controller only provides the
+ * live catalogue the browser reconciles against, and revalidates every line
+ * again when the checkout form is submitted. Prices, stock and item names are
+ * always taken from the database, never from the request.
+ */
+final class OrderController
+{
+    private Order $orders;
+    private MenuItem $items;
+
+    public function __construct(?Order $orders = null, ?MenuItem $items = null)
+    {
+        $this->orders = $orders ?? new Order();
+        $this->items = $items ?? new MenuItem();
+    }
+
+    /**
+     * Render the cart shell and the data the cart script needs.
+     *
+     * The catalogue map includes temporarily unavailable items so the browser
+     * can explain that something sold out rather than silently dropping it.
+     */
+    public function cart(Request $request): Response
+    {
+        $today = date('Y-m-d');
+        $catalogue = [];
+
+        foreach ($this->items->catalog(null, null, $today) as $item) {
+            $catalogue[(string) $item['id']] = [
+                'id' => (int) $item['id'],
+                'name' => (string) $item['name'],
+                'price' => round((float) $item['price'], 2),
+                'stock' => max(0, (int) ($item['stock_remaining'] ?? 0)),
+                'available' => (bool) $item['is_available'],
+                'category' => (string) ($item['category_name'] ?? ''),
+            ];
+        }
+
+        return View::page('student.cart', [
+            'catalogue' => $catalogue,
+            'pickupSlots' => Order::pickupSlots(),
+            'maxItems' => max(1, (int) config('app.canteen.max_items_per_order', 20)),
+            'storageKey' => Order::CART_STORAGE_KEY,
+            'today' => $today,
+        ], [
+            'title' => 'Your cart',
+            'body_class' => 'page-cart',
+        ]);
+    }
+
+    /**
+     * Validate the submitted cart and place the order.
+     *
+     * Because the cart is client-side, a failed checkout redirects back to
+     * /cart with a flash message; the stored cart is left untouched so the
+     * customer can correct quantities without starting over.
+     */
+    public function store(Request $request): Response
+    {
+        $this->verifyCsrf($request);
+
+        $rawLines = $request->input('items', []);
+        $lines = is_array($rawLines) ? $this->normaliseLines($rawLines) : [];
+        $pickupTime = Sanitizer::text($request->input('pickup_time', ''), 25);
+        $notes = Sanitizer::text($request->input('notes', ''), 500);
+
+        try {
+            $order = $this->orders->create(
+                (int) Auth::id(),
+                $lines,
+                $pickupTime,
+                $notes !== '' ? $notes : null
+            );
+        } catch (InvalidArgumentException $exception) {
+            Flash::error($exception->getMessage());
+
+            return Response::redirect('/cart');
+        } catch (Throwable $exception) {
+            Logger::exception($exception, 'Order creation failed');
+            Flash::error('We could not place your order right now. Please try again.');
+
+            return Response::redirect('/cart');
+        }
+
+        Flash::success('Order ' . $order['order_number'] . ' is confirmed. We will have it ready for pickup.');
+
+        return Response::redirect('/orders/' . $order['id'] . '?new=1');
+    }
+
+    /** The signed-in customer's order history. */
+    public function index(Request $request): Response
+    {
+        $userId = (int) Auth::id();
+
+        return View::page('student.order_history', [
+            'orders' => $this->orders->forUser($userId),
+            'summary' => $this->orders->summaryForUser($userId),
+        ], [
+            'title' => 'Your orders',
+            'body_class' => 'page-orders',
+        ]);
+    }
+
+    /**
+     * Receipt / status page for one order.
+     *
+     * @throws HttpException 404 when the order does not belong to this user
+     */
+    public function show(Request $request): Response
+    {
+        $orderId = Sanitizer::int($request->route('id'), 1);
+
+        if ($orderId === null) {
+            throw HttpException::notFound('That order could not be found.');
+        }
+
+        $order = $this->orders->findForUser($orderId, (int) Auth::id());
+
+        if ($order === null) {
+            throw HttpException::notFound('That order could not be found.');
+        }
+
+        return View::page('student.order_status', [
+            'order' => $order,
+            'isNew' => Sanitizer::bool($request->query('new', '0')),
+        ], [
+            'title' => 'Order ' . $order['order_number'],
+            'body_class' => 'page-order-status',
+            'scripts' => ['order_polling.js'],
+        ]);
+    }
+
+    /**
+     * Lightweight JSON status snapshot for the customer's live receipt.
+     *
+     * Polled every few seconds by order_polling.js. The order id is scoped to
+     * the signed-in customer by the model, so a guessed id cannot leak another
+     * student's status.
+     */
+    public function status(Request $request): Response
+    {
+        $orderId = Sanitizer::int($request->route('id'), 1);
+
+        if ($orderId === null) {
+            throw HttpException::notFound('That order could not be found.');
+        }
+
+        $order = $this->orders->statusForUser($orderId, (int) Auth::id());
+
+        if ($order === null) {
+            throw HttpException::notFound('That order could not be found.');
+        }
+
+        return Response::json([
+            'order' => $order,
+            'polled_at' => date('c'),
+        ], 200, ['Cache-Control' => 'no-store, no-cache, must-revalidate']);
+    }
+
+    /**
+     * Convert the posted items[ID]=qty map into clean integers.
+     *
+     * @param array<int|string, mixed> $lines
+     * @return array<int, int>
+     */
+    private function normaliseLines(array $lines): array
+    {
+        $normalised = [];
+
+        foreach ($lines as $itemId => $quantity) {
+            $itemId = Sanitizer::int($itemId);
+            $quantity = Sanitizer::int($quantity);
+
+            if ($itemId === null || $itemId < 1) {
+                continue;
+            }
+
+            if ($quantity === null || $quantity < 1 || $quantity > 99) {
+                continue;
+            }
+
+            $normalised[$itemId] = ($normalised[$itemId] ?? 0) + $quantity;
+        }
+
+        return $normalised;
+    }
+
+    /** Enforce the per-session CSRF token for checkout. */
+    private function verifyCsrf(Request $request): void
+    {
+        if (!Sanitizer::verifyRequest($request)) {
+            throw new HttpException(419, 'Your session expired before the order was submitted. Please try again.');
+        }
+    }
+}

@@ -1,0 +1,154 @@
+-- ===========================================================================
+-- SkipLyne - School Canteen Pre-Ordering System
+-- MySQL schema (canteen_db)
+--
+-- Run with:  mysql -u root -p < database/schema.sql
+--
+-- The script is idempotent (CREATE TABLE IF NOT EXISTS) so it can be re-run
+-- safely against an existing installation without dropping live data.
+-- ===========================================================================
+
+CREATE DATABASE IF NOT EXISTS canteen_db
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci;
+
+USE canteen_db;
+
+SET NAMES utf8mb4;
+
+-- ---------------------------------------------------------------------------
+-- Users and roles
+-- ---------------------------------------------------------------------------
+-- One table holds every actor in the system. `role` drives authorisation:
+--   student | teacher  -> ordering and order history
+--   staff              -> kitchen queue / order state transitions
+--   admin              -> menu, categories, inventory and reporting
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS users (
+    id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    full_name      VARCHAR(120) NOT NULL,
+    email          VARCHAR(190) NOT NULL,
+    password_hash  VARCHAR(255) NOT NULL,
+    role           ENUM('student', 'teacher', 'staff', 'admin') NOT NULL DEFAULT 'student',
+    is_active      TINYINT(1) NOT NULL DEFAULT 1,
+    last_login_at  DATETIME NULL DEFAULT NULL,
+    created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_users_email (email),
+    KEY idx_users_role (role),
+    KEY idx_users_active (is_active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Menu taxonomy
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS categories (
+    id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    name           VARCHAR(80) NOT NULL,
+    slug           VARCHAR(100) NOT NULL,
+    description    VARCHAR(255) NULL DEFAULT NULL,
+    display_order  INT UNSIGNED NOT NULL DEFAULT 0,
+    is_active      TINYINT(1) NOT NULL DEFAULT 1,
+    created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_categories_slug (slug),
+    KEY idx_categories_active_order (is_active, display_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS menu_items (
+    id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    category_id    INT UNSIGNED NULL DEFAULT NULL,
+    name           VARCHAR(150) NOT NULL,
+    slug           VARCHAR(180) NOT NULL,
+    description    TEXT NULL DEFAULT NULL,
+    price          DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+    image_path     VARCHAR(255) NULL DEFAULT NULL,
+    is_active      TINYINT(1) NOT NULL DEFAULT 1,
+    display_order  INT UNSIGNED NOT NULL DEFAULT 0,
+    created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_menu_items_slug (slug),
+    KEY idx_menu_items_category (category_id),
+    KEY idx_menu_items_active_order (is_active, display_order),
+    CONSTRAINT fk_menu_items_category
+        FOREIGN KEY (category_id) REFERENCES categories (id)
+        ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Daily inventory
+-- ---------------------------------------------------------------------------
+-- Stock is tracked per item, per calendar day. Orders deduct stock_remaining
+-- inside the order transaction so two students can never oversell the same
+-- portion. A row may be seeded from the previous day by the admin screen.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS daily_inventory (
+    id                    INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    menu_item_id          INT UNSIGNED NOT NULL,
+    inventory_date        DATE NOT NULL,
+    stock_total           INT UNSIGNED NOT NULL DEFAULT 0,
+    stock_remaining       INT UNSIGNED NOT NULL DEFAULT 0,
+    low_stock_threshold   INT UNSIGNED NOT NULL DEFAULT 5,
+    created_at            TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at            TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_inventory_item_date (menu_item_id, inventory_date),
+    KEY idx_inventory_date (inventory_date),
+    CONSTRAINT fk_inventory_menu_item
+        FOREIGN KEY (menu_item_id) REFERENCES menu_items (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Orders
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS orders (
+    id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    order_number   VARCHAR(24) NOT NULL,
+    user_id        INT UNSIGNED NOT NULL,
+    pickup_time    DATETIME NOT NULL,
+    status         ENUM('pending', 'preparing', 'ready_for_pickup', 'completed', 'cancelled')
+                   NOT NULL DEFAULT 'pending',
+    item_count     INT UNSIGNED NOT NULL DEFAULT 0,
+    subtotal       DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+    total_amount   DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+    notes          VARCHAR(500) NULL DEFAULT NULL,
+    placed_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_orders_number (order_number),
+    KEY idx_orders_user (user_id),
+    KEY idx_orders_status_placed (status, placed_at),
+    KEY idx_orders_pickup (pickup_time),
+    CONSTRAINT fk_orders_user
+        FOREIGN KEY (user_id) REFERENCES users (id)
+        ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Order line items
+-- ---------------------------------------------------------------------------
+-- Item name and price are snapshotted at purchase time. Renaming an item or
+-- changing its price must never rewrite historical receipts.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS order_items (
+    id                 BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    order_id           BIGINT UNSIGNED NOT NULL,
+    menu_item_id       INT UNSIGNED NULL DEFAULT NULL,
+    item_name          VARCHAR(150) NOT NULL,
+    quantity           INT UNSIGNED NOT NULL DEFAULT 1,
+    price_at_purchase  DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+    line_total         DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+    PRIMARY KEY (id),
+    KEY idx_order_items_order (order_id),
+    KEY idx_order_items_menu_item (menu_item_id),
+    CONSTRAINT fk_order_items_order
+        FOREIGN KEY (order_id) REFERENCES orders (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_order_items_menu_item
+        FOREIGN KEY (menu_item_id) REFERENCES menu_items (id)
+        ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

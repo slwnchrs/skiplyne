@@ -1,0 +1,7 @@
+# Uploaded menu images may only be served as static files.
+# Never allow uploaded content to be executed as a script.
+Options -Indexes -ExecCGI
+
+<FilesMatch "\.(php|phtml|phar|pl|py|sh|cgi|htaccess)$">
+    Require all denied
+</FilesMatch>
