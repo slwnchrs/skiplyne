@@ -36,8 +36,8 @@ $configJson = json_encode(
             </p>
             <h1>Your lunch cart</h1>
             <p class="page-head__lede">
-                Review your items, pick a pickup slot and confirm. Stock is reserved only
-                when you place the order, so it is worth checking out promptly.
+                Review your items, choose a pickup slot and confirm. Stock is reserved only
+                when you place the order, so check out promptly.
             </p>
         </div>
         <a class="btn btn--ghost" href="<?= e(url('menu')) ?>">Add more items</a>
@@ -81,7 +81,7 @@ $configJson = json_encode(
                         </div>
                     </div>
 
-                    <div class="cart-line__qty">
+                    <div class="cart-line__qty" aria-label="Quantity controls">
                         <button type="button" class="qty-btn" data-line-decrease aria-label="Decrease quantity">&minus;</button>
                         <input
                             class="qty-input"
@@ -155,8 +155,8 @@ $configJson = json_encode(
 
                 <p class="form-error" data-cart-error hidden></p>
 
-                <button type="submit" class="btn btn--primary btn--block" data-cart-submit disabled>
-                    Place order
+                <button type="submit" class="btn btn--primary btn--block btn--lg" data-cart-submit disabled>
+                    Place Pre-Order
                 </button>
 
                 <p class="form-hint">

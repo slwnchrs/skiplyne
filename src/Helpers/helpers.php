@@ -83,16 +83,29 @@ function e(mixed $value): string
     );
 }
 
-/** Build an absolute URL for the current application (respects APP_URL). */
+/**
+ * Build a root-relative URL for the current application.
+ *
+ * Root-relative URLs keep the application portable across ports and hosts
+ * (for example localhost:8000 vs localhost:8080) and ensure static assets are
+ * requested from the same origin that served the page.
+ */
 function url(string $path = ''): string
 {
     if (preg_match('#^https?://#i', $path) === 1) {
         return $path;
     }
 
-    $base = rtrim((string) config('app.url', ''), '/');
+    $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+    $base = rtrim(str_replace('\\', '/', dirname($script)), '/');
 
-    return $base . '/' . ltrim($path, '/');
+    if ($base === '.' || $base === '/') {
+        $base = '';
+    }
+
+    $path = ltrim($path, '/');
+
+    return $base . '/' . $path;
 }
 
 /** Build a URL to a file inside public/assets. */

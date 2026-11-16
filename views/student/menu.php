@@ -29,38 +29,26 @@ $hasFilters = $filters['category'] !== '' || $filters['q'] !== '';
 $resultCount = count($items);
 ?>
 <div class="container menu-shell">
-    <header class="menu-hero">
-        <div class="menu-hero__copy">
+    <header class="page-head menu-head">
+        <div>
             <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> Live canteen menu</p>
             <h1>Today&rsquo;s menu</h1>
-            <p class="menu-hero__lede">
-                Browse what the kitchen is serving on
-                <time datetime="<?= e($today) ?>"><?= e(date('l, j F Y', strtotime($today))) ?></time>.
-                Stock counts update as orders are placed.
+            <p class="page-head__lede">
+                Freshly served on <time datetime="<?= e($today) ?>"><?= e(date('l, j F Y', strtotime($today))) ?></time>.
+                Stock updates as orders come in.
             </p>
-            <div class="menu-hero__actions">
-                <a class="btn btn--primary" href="<?= e(url('cart')) ?>">Open cart</a>
-                <a class="btn btn--ghost" href="<?= e(url('orders')) ?>">Your orders</a>
-            </div>
         </div>
-
-        <dl class="menu-stats" aria-label="Today's availability">
-            <div class="menu-stat menu-stat--success">
-                <dt>Available</dt>
-                <dd><?= e((string) $stats['available']) ?></dd>
-            </div>
-            <div class="menu-stat menu-stat--warning">
-                <dt>Low stock</dt>
-                <dd><?= e((string) $stats['low']) ?></dd>
-            </div>
-            <div class="menu-stat menu-stat--danger">
-                <dt>Sold out / off menu</dt>
-                <dd><?= e((string) ($stats['sold_out'] + $stats['unavailable'])) ?></dd>
-            </div>
-        </dl>
+        <div class="menu-head__meta" aria-label="Today's availability">
+            <span class="pill pill--success"><?= e((string) $stats['available']) ?> available</span>
+            <?php if ($stats['low'] > 0): ?>
+                <span class="pill pill--warning"><?= e((string) $stats['low']) ?> low stock</span>
+            <?php endif; ?>
+            <span class="pill pill--danger"><?= e((string) ($stats['sold_out'] + $stats['unavailable'])) ?> sold out</span>
+            <a class="btn btn--primary btn--sm" href="<?= e(url('cart')) ?>">Open cart</a>
+        </div>
     </header>
 
-    <section class="menu-toolbar" aria-label="Filter the menu">
+    <section class="menu-toolbar" aria-label="Search and filter the menu">
         <form class="menu-search" method="get" action="<?= e(url('menu')) ?>" role="search">
             <?php if ($filters['category'] !== ''): ?>
                 <input type="hidden" name="category" value="<?= e($filters['category']) ?>">
@@ -88,7 +76,7 @@ $resultCount = count($items);
             <a class="chip <?= $filters['category'] === '' ? 'is-active' : '' ?>"
                href="<?= e($filterUrl(['category' => ''])) ?>"
                <?= $filters['category'] === '' ? 'aria-current="page"' : '' ?>>
-                All items
+                All
             </a>
 
             <?php foreach ($categories as $category): ?>
@@ -104,21 +92,16 @@ $resultCount = count($items);
     </section>
 
     <div class="menu-results-head">
-        <div>
-            <p class="panel__eyebrow">Available now</p>
-            <h2>
-                <?php if ($selectedCategory !== null): ?>
-                    <?= e((string) $selectedCategory['name']) ?>
-                <?php elseif ($filters['q'] !== ''): ?>
-                    Results for &ldquo;<?= e($filters['q']) ?>&rdquo;
-                <?php else: ?>
-                    Everything on the counter
-                <?php endif; ?>
-            </h2>
-        </div>
-        <span class="badge badge--neutral">
-            <?= e((string) $resultCount) ?> item<?= $resultCount === 1 ? '' : 's' ?>
-        </span>
+        <h2>
+            <?php if ($selectedCategory !== null): ?>
+                <?= e((string) $selectedCategory['name']) ?>
+            <?php elseif ($filters['q'] !== ''): ?>
+                Results for &ldquo;<?= e($filters['q']) ?>&rdquo;
+            <?php else: ?>
+                Everything on the counter
+            <?php endif; ?>
+        </h2>
+        <span class="muted"><?= e((string) $resultCount) ?> item<?= $resultCount === 1 ? '' : 's' ?></span>
     </div>
 
     <?php if ($items === []): ?>
@@ -137,9 +120,7 @@ $resultCount = count($items);
                 <section class="menu-group" aria-labelledby="group-<?= e(md5((string) $groupName)) ?>">
                     <div class="menu-group__head">
                         <h2 id="group-<?= e(md5((string) $groupName)) ?>"><?= e((string) $groupName) ?></h2>
-                        <span class="badge badge--neutral">
-                            <?= e((string) count($groupItems)) ?> choice<?= count($groupItems) === 1 ? '' : 's' ?>
-                        </span>
+                        <span class="muted"><?= e((string) count($groupItems)) ?> choice<?= count($groupItems) === 1 ? '' : 's' ?></span>
                     </div>
 
                     <div class="menu-grid">
@@ -148,13 +129,13 @@ $resultCount = count($items);
                             [$badgeClass, $badgeText] = match ($item['stock_state']) {
                                 MenuItem::STOCK_AVAILABLE => [
                                     'badge--success',
-                                    $item['stock_remaining'] . ' left',
+                                    'Available · ' . $item['stock_remaining'] . ' left',
                                 ],
                                 MenuItem::STOCK_LOW => [
                                     'badge--warning',
                                     'Only ' . $item['stock_remaining'] . ' left',
                                 ],
-                                MenuItem::STOCK_OUT => ['badge--danger', 'Sold out'],
+                                MenuItem::STOCK_OUT => ['badge--danger', 'Sold Out'],
                                 default => ['badge--neutral', 'Not available today'],
                             };
 
@@ -173,6 +154,9 @@ $resultCount = count($items);
                                     <?php else: ?>
                                         <span class="menu-card__placeholder" aria-hidden="true"><?= e($initials) ?></span>
                                     <?php endif; ?>
+                                    <?php if (!empty($item['category_name'])): ?>
+                                        <span class="menu-card__category"><?= e((string) $item['category_name']) ?></span>
+                                    <?php endif; ?>
                                 </div>
 
                                 <div class="menu-card__body">
@@ -185,6 +169,8 @@ $resultCount = count($items);
                                         <p class="menu-card__description">
                                             <?= nl2br(e((string) $item['description'])) ?>
                                         </p>
+                                    <?php else: ?>
+                                        <p class="menu-card__description muted">Freshly prepared at the canteen counter.</p>
                                     <?php endif; ?>
 
                                     <div class="menu-card__footer">
@@ -201,7 +187,7 @@ $resultCount = count($items);
                                             data-item-category="<?= e((string) ($item['category_name'] ?? '')) ?>"
                                             <?= $item['is_available'] ? '' : 'disabled' ?>
                                         >
-                                            <?= $item['is_available'] ? 'Add to cart' : 'Unavailable' ?>
+                                            <?= $item['is_available'] ? 'Add to cart' : 'Sold Out' ?>
                                         </button>
                                     </div>
                                 </div>
@@ -212,12 +198,4 @@ $resultCount = count($items);
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
-
-    <aside class="callout menu-note">
-        <h2>How lunch works</h2>
-        <p>
-            Add items as you browse, then choose a pickup slot at checkout so your
-            food is ready when you arrive. Sold-out items cannot be added to a cart.
-        </p>
-    </aside>
 </div>

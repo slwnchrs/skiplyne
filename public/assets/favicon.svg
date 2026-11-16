@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SkipLyne">
+    <defs>
+        <linearGradient id="sl-orange" x1="10" y1="4" x2="54" y2="60" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#F97316"/>
+            <stop offset="1" stop-color="#C2410C"/>
+        </linearGradient>
+    </defs>
+    <rect width="64" height="64" rx="15" fill="url(#sl-orange)"/>
+    <path d="M20 14v11.5a5 5 0 0 0 3.2 4.7V50a2.3 2.3 0 0 0 4.6 0V30.2a5 5 0 0 0 3.2-4.7V14a1.6 1.6 0 0 0-3.2 0v11a1.2 1.2 0 0 1-2.4 0V14a1.6 1.6 0 0 0-3.2 0v11a1.2 1.2 0 0 1-2.4 0V14A1.6 1.6 0 0 0 20 14Z" fill="#fff"/>
+    <path d="M43.4 14c-4 0-6.4 5.3-6.4 12.6 0 6 1.8 9.6 4.9 10.8V50a2.3 2.3 0 0 0 4.6 0V37.4c3.1-1.2 4.9-4.8 4.9-10.8C51.4 19.3 47.4 14 43.4 14Z" fill="#fff" opacity=".92"/>
+    <circle cx="53" cy="12" r="5.5" fill="#16A34A"/>
+</svg>

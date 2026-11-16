@@ -586,12 +586,12 @@
             /* Keep the button from double-submitting; the browser restores the
                page when the customer navigates back from the receipt. */
             submitButton.disabled = true;
-            submitButton.textContent = 'Placing order…';
+            submitButton.textContent = 'Placing pre-order…';
         });
 
         window.addEventListener('pageshow', function () {
             submitButton.disabled = cartQuantity(cart) <= 0;
-            submitButton.textContent = 'Place order';
+            submitButton.textContent = 'Place Pre-Order';
         });
 
         document.addEventListener(CART_EVENT, render);

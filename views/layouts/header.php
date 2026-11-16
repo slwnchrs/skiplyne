@@ -18,14 +18,16 @@ $pageClass = $pageClass ?? '';
 $pageStyles = $pageStyles ?? [];
 $currentUser = Auth::user();
 $flashes = array_values(Flash::drain());
+$isCustomer = Auth::canOrder();
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#146c43">
+    <meta name="theme-color" content="#EA580C">
     <meta name="csrf-token" content="<?= e(Sanitizer::csrfToken()) ?>">
+    <link rel="icon" href="<?= e(asset('favicon.svg')) ?>" type="image/svg+xml">
     <title><?= e($title) ?> &middot; <?= e((string) config('app.name', 'SkipLyne')) ?></title>
     <link rel="stylesheet" href="<?= e(asset('css/main.css')) ?>">
     <?php foreach ($pageStyles as $style): ?>
@@ -37,46 +39,39 @@ $flashes = array_values(Flash::drain());
 
 <header class="site-header">
     <div class="container site-header__inner">
-        <a class="brand" href="<?= e(url('/')) ?>" aria-label="<?= e((string) config('app.name', 'SkipLyne')) ?> home">
+        <a class="brand" href="<?= e(url($currentUser !== null ? Auth::homePath((string) $currentUser['role']) : '/')) ?>"
+           aria-label="<?= e((string) config('app.name', 'SkipLyne')) ?> home">
             <span class="brand__mark" aria-hidden="true">SL</span>
             <span class="brand__name"><?= e((string) config('app.name', 'SkipLyne')) ?></span>
         </a>
 
-        <nav class="site-nav" aria-label="Account">
+        <nav class="site-nav" aria-label="Main navigation">
             <?php if ($currentUser !== null): ?>
-                <?php if (Auth::canOrder()): ?>
-                    <a class="site-nav__link" href="<?= e(url('menu')) ?>">Menu</a>
-                    <a class="site-nav__link site-nav__cart" href="<?= e(url('cart')) ?>">
+                <?php if ($isCustomer): ?>
+                    <a class="site-nav__link<?= $pageClass === 'page-menu' ? ' is-active' : '' ?>" href="<?= e(url('menu')) ?>">Menu</a>
+                    <a class="site-nav__link site-nav__cart<?= $pageClass === 'page-cart' ? ' is-active' : '' ?>" href="<?= e(url('cart')) ?>">
                         Cart
                         <span class="cart-count" data-cart-count hidden>0</span>
                     </a>
-                    <a class="site-nav__link" href="<?= e(url('orders')) ?>">Orders</a>
-                <?php endif; ?>
-
-                <?php if (Auth::isStaff()): ?>
-                    <a class="site-nav__link" href="<?= e(url('staff/queue')) ?>">Kitchen queue</a>
+                    <a class="site-nav__link" href="<?= e(url('orders') . '#active-order') ?>">Active order</a>
+                    <a class="site-nav__link<?= $pageClass === 'page-orders' ? ' is-active' : '' ?>" href="<?= e(url('orders')) ?>">Order history</a>
+                <?php elseif (Auth::isStaff()): ?>
+                    <a class="site-nav__link<?= $pageClass === 'page-kitchen' ? ' is-active' : '' ?>" href="<?= e(url('staff/queue')) ?>">Kitchen queue</a>
                 <?php endif; ?>
 
                 <?php if (Auth::isAdmin()): ?>
-                    <a class="site-nav__link" href="<?= e(url('admin/menu')) ?>">Menu admin</a>
-                    <a class="site-nav__link" href="<?= e(url('admin/inventory')) ?>">Inventory</a>
+                    <a class="site-nav__link" href="<?= e(url('admin')) ?>">Dashboard</a>
+                    <a class="site-nav__link<?= $pageClass === 'page-admin' ? ' is-active' : '' ?>" href="<?= e(url('admin/menu')) ?>">Menu items</a>
+                    <a class="site-nav__link" href="<?= e(url('admin/inventory')) ?>">Daily inventory</a>
                 <?php endif; ?>
 
-                <a class="site-nav__link" href="<?= e(url('account')) ?>">Account</a>
-
-                <a class="user-chip" href="<?= e(url('account')) ?>" title="<?= e((string) $currentUser['email']) ?>">
-                    <span class="user-chip__avatar" aria-hidden="true">
-                        <?= e(mb_strtoupper(mb_substr((string) $currentUser['full_name'], 0, 1))) ?>
-                    </span>
-                    <span class="user-chip__text">
-                        <span class="user-chip__name"><?= e((string) $currentUser['full_name']) ?></span>
-                        <span class="user-chip__role"><?= e(User::roleLabel((string) $currentUser['role'])) ?></span>
-                    </span>
-                </a>
+                <?php if (!Auth::isAdmin() && !$isCustomer): ?>
+                    <a class="site-nav__link" href="<?= e(url('account')) ?>">Account</a>
+                <?php endif; ?>
 
                 <form method="post" action="<?= e(url('logout')) ?>" class="site-nav__logout">
                     <?= Sanitizer::csrfField() ?>
-                    <button type="submit" class="btn btn--ghost btn--sm">Sign out</button>
+                    <button type="submit" class="btn btn--ghost btn--sm">Log out</button>
                 </form>
             <?php else: ?>
                 <a class="btn btn--ghost btn--sm" href="<?= e(url('login')) ?>">Sign in</a>

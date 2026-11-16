@@ -343,6 +343,70 @@ final class Order
     }
 
     /**
+     * Headline figures for the admin dashboard on one calendar day.
+     *
+     * Revenue ignores cancelled orders so the figure reflects money actually
+     * taken. "Active" is the live kitchen backlog across all service dates,
+     * which is what staff still have to work through.
+     *
+     * @return array{today_orders: int, today_revenue: float, active_orders: int}
+     */
+    public function dashboardStats(?string $date = null): array
+    {
+        $start = ($date ?? date('Y-m-d')) . ' 00:00:00';
+        $end = (new DateTimeImmutable($start))->modify('+1 day')->format('Y-m-d H:i:s');
+
+        $statement = $this->db()->prepare(
+            'SELECT COUNT(*) AS order_count,
+                    COALESCE(SUM(CASE WHEN status <> :cancelled THEN total_amount ELSE 0 END), 0) AS revenue
+             FROM orders
+             WHERE placed_at >= :start AND placed_at < :end'
+        );
+        $statement->execute([
+            'cancelled' => self::STATUS_CANCELLED,
+            'start' => $start,
+            'end' => $end,
+        ]);
+
+        $row = $statement->fetch() ?: [];
+
+        return [
+            'today_orders' => (int) ($row['order_count'] ?? 0),
+            'today_revenue' => (float) ($row['revenue'] ?? 0),
+            'active_orders' => $this->queueSummary()['active'],
+        ];
+    }
+
+    /**
+     * Orders placed on one calendar day, newest first (admin dashboard).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function todayOrders(?string $date = null, int $limit = 50): array
+    {
+        $start = ($date ?? date('Y-m-d')) . ' 00:00:00';
+        $end = (new DateTimeImmutable($start))->modify('+1 day')->format('Y-m-d H:i:s');
+
+        $statement = $this->db()->prepare(
+            'SELECT o.id, o.order_number, o.user_id, o.pickup_time, o.status,
+                    o.item_count, o.subtotal, o.total_amount, o.notes,
+                    o.placed_at, o.updated_at,
+                    u.full_name AS customer_name, u.role AS customer_role
+             FROM orders o
+             INNER JOIN users u ON u.id = o.user_id
+             WHERE o.placed_at >= :start AND o.placed_at < :end
+             ORDER BY o.placed_at DESC, o.id DESC
+             LIMIT :limit'
+        );
+        $statement->bindValue('start', $start);
+        $statement->bindValue('end', $end);
+        $statement->bindValue('limit', max(1, min(200, $limit)), PDO::PARAM_INT);
+        $statement->execute();
+
+        return array_map($this->hydrateOrder(...), $statement->fetchAll());
+    }
+
+    /**
      * Find one order and its lines regardless of owner (staff view).
      *
      * @return array<string, mixed>|null

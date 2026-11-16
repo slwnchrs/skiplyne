@@ -33,19 +33,20 @@ $thresholdValue = static function (array $item) use ($oldThresholds): string {
 };
 ?>
 <div class="container admin-shell">
-    <header class="admin-hero">
+    <header class="page-head admin-head">
         <div>
             <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> Admin &middot; inventory</p>
             <h1>Daily inventory</h1>
-            <p class="admin-hero__lede">
+            <p class="page-head__lede">
                 Set how many portions are available for each service day. Saving a new
                 limit keeps portions already sold marked as consumed.
             </p>
         </div>
 
         <nav class="admin-tabs" aria-label="Admin sections">
-            <a class="admin-tab" href="<?= e(url('admin/menu')) ?>">Menu items</a>
-            <a class="admin-tab is-active" href="<?= e(url('admin/inventory')) ?>" aria-current="page">Daily inventory</a>
+            <a class="admin-tab" href="<?= e(url('admin')) ?>">Dashboard</a>
+            <a class="admin-tab" href="<?= e(url('admin/menu')) ?>">Menu Items</a>
+            <a class="admin-tab is-active" href="<?= e(url('admin/inventory')) ?>" aria-current="page">Daily Inventory</a>
         </nav>
     </header>
 
@@ -117,9 +118,9 @@ $thresholdValue = static function (array $item) use ($oldThresholds): string {
                     <thead>
                         <tr>
                             <th scope="col">Item</th>
-                            <th scope="col">Served</th>
-                            <th scope="col">Consumed</th>
+                            <th scope="col">Sold / Reserved</th>
                             <th scope="col">Stock limit</th>
+                            <th scope="col">Remaining</th>
                             <th scope="col">Low at</th>
                             <th scope="col">Status</th>
                         </tr>
@@ -158,14 +159,13 @@ $thresholdValue = static function (array $item) use ($oldThresholds): string {
                                     </div>
                                 </td>
                                 <td>
-                                    <?php if ($item['stock_total'] === null): ?>
+                                    <?php if ($consumed === null): ?>
                                         <span class="muted">&mdash;</span>
                                     <?php else: ?>
-                                        <strong><?= e((string) $item['stock_remaining']) ?></strong>
-                                        <span class="muted">/ <?= e((string) $item['stock_total']) ?></span>
+                                        <strong><?= e((string) $consumed) ?></strong>
+                                        <span class="muted">sold</span>
                                     <?php endif; ?>
                                 </td>
-                                <td><?= $consumed === null ? '<span class="muted">&mdash;</span>' : e((string) $consumed) ?></td>
                                 <td class="inventory-input-cell">
                                     <label class="sr-only" for="stock-<?= e((string) $itemId) ?>">
                                         Stock limit for <?= e((string) $item['name']) ?>
@@ -184,6 +184,16 @@ $thresholdValue = static function (array $item) use ($oldThresholds): string {
                                     >
                                     <?php if (isset($errors['stocks.' . $itemId])): ?>
                                         <p class="form-error"><?= e($errors['stocks.' . $itemId]) ?></p>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if ($item['stock_remaining'] === null): ?>
+                                        <span class="badge badge--neutral">Not stocked</span>
+                                    <?php else: ?>
+                                        <span class="inventory-remaining">
+                                            <strong><?= e((string) $item['stock_remaining']) ?></strong>
+                                            <span class="muted">/ <?= e((string) $item['stock_total']) ?></span>
+                                        </span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="inventory-input-cell inventory-input-cell--small">
@@ -217,7 +227,7 @@ $thresholdValue = static function (array $item) use ($oldThresholds): string {
                     Leave a stock limit blank to keep it unchanged. Enter <strong>0</strong> to mark
                     an item as sold out for this date.
                 </p>
-                <button class="btn btn--primary" type="submit">Save stock levels</button>
+                <button class="btn btn--primary btn--lg" type="submit">Update Daily Stock</button>
             </div>
         </form>
     <?php endif; ?>

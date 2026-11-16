@@ -4,6 +4,25 @@ declare(strict_types=1);
 
 /*
 |--------------------------------------------------------------------------
+| PHP built-in development server: serve static assets directly
+|--------------------------------------------------------------------------
+|
+| Without this guard, `php -S localhost:8000 -t public` sends every request
+| (including CSS, JS and uploaded images) through the front controller, which
+| leaves pages unstyled. Returning false lets the built-in server handle an
+| existing file itself.
+|
+*/
+if (PHP_SAPI === 'cli-server') {
+    $file = __DIR__ . parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+
+    if (is_file($file)) {
+        return false;
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
 | SkipLyne Front Controller
 |--------------------------------------------------------------------------
 |
@@ -14,6 +33,7 @@ declare(strict_types=1);
 */
 
 use App\Controllers\Admin\CategoryController;
+use App\Controllers\Admin\DashboardController;
 use App\Controllers\Admin\InventoryController;
 use App\Controllers\Admin\ItemController as AdminItemController;
 use App\Controllers\AuthController;
@@ -293,7 +313,7 @@ $adminMiddleware = [
     RoleMiddleware::allow(User::ROLE_ADMIN),
 ];
 
-$router->get('/admin', static fn (Request $request): Response => Response::redirect('/admin/menu'), $adminMiddleware);
+$router->get('/admin', [DashboardController::class, 'index'], $adminMiddleware);
 
 $router->get('/admin/menu', [AdminItemController::class, 'index'], $adminMiddleware);
 $router->get('/admin/menu/create', [AdminItemController::class, 'create'], $adminMiddleware);

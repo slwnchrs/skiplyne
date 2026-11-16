@@ -50,22 +50,25 @@ $categoryForm = $categoryToEdit;
 $categoryAction = is_array($categoryForm)
     ? url('admin/categories/' . $categoryForm['id'])
     : url('admin/categories');
+
+$keepFormOpen = $isEdit || $errors !== [];
 ?>
 <div class="container admin-shell">
-    <header class="admin-hero">
+    <header class="page-head admin-head">
         <div>
             <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> Admin &middot; menu</p>
-            <h1>Menu management</h1>
-            <p class="admin-hero__lede">
+            <h1>Menu items</h1>
+            <p class="page-head__lede">
                 Publish dishes, keep prices current and organise the categories students
-                browse. Stock for <?= e(date('j M Y', strtotime($today))) ?> is managed on the
+                browse. Stock for <?= e(date('j M Y', strtotime($today))) ?> lives on the
                 <a href="<?= e(url('admin/inventory?date=' . rawurlencode($today))) ?>">daily inventory</a> screen.
             </p>
         </div>
 
         <nav class="admin-tabs" aria-label="Admin sections">
-            <a class="admin-tab is-active" href="<?= e(url('admin/menu')) ?>" aria-current="page">Menu items</a>
-            <a class="admin-tab" href="<?= e(url('admin/inventory')) ?>">Daily inventory</a>
+            <a class="admin-tab" href="<?= e(url('admin')) ?>">Dashboard</a>
+            <a class="admin-tab is-active" href="<?= e(url('admin/menu')) ?>" aria-current="page">Menu Items</a>
+            <a class="admin-tab" href="<?= e(url('admin/inventory')) ?>">Daily Inventory</a>
         </nav>
     </header>
 
@@ -88,18 +91,16 @@ $categoryAction = is_array($categoryForm)
         </div>
     </dl>
 
-    <div class="admin-grid">
-        <section class="panel" id="item-form" aria-labelledby="item-form-heading">
-            <div class="panel__head">
-                <div>
-                    <p class="panel__eyebrow"><?= $isEdit ? 'Editing item' : 'New item' ?></p>
-                    <h2 id="item-form-heading"><?= $isEdit ? 'Update “' . e((string) $editingItem['name']) . '”' : 'Add a menu item' ?></h2>
-                </div>
-                <?php if ($isEdit): ?>
-                    <a class="btn btn--ghost btn--sm" href="<?= e(url('admin/menu')) ?>">Cancel edit</a>
-                <?php endif; ?>
-            </div>
+    <details class="panel admin-drawer" id="item-form" <?= $keepFormOpen ? 'open' : '' ?>>
+        <summary class="admin-drawer__summary">
+            <span>
+                <span class="panel__eyebrow"><?= $isEdit ? 'Editing item' : 'New item' ?></span>
+                <strong><?= $isEdit ? 'Update “' . e((string) $editingItem['name']) . '”' : 'Add a menu item' ?></strong>
+            </span>
+            <span class="admin-drawer__toggle" aria-hidden="true"><?= $isEdit ? 'Close' : 'Open form' ?></span>
+        </summary>
 
+        <div class="admin-drawer__body">
             <?php if (!empty($errors['form'])): ?>
                 <div class="alert alert--error" role="alert"><?= e($errors['form']) ?></div>
             <?php endif; ?>
@@ -107,24 +108,24 @@ $categoryAction = is_array($categoryForm)
             <form class="form" method="post" action="<?= e($formAction) ?>" enctype="multipart/form-data">
                 <?= Sanitizer::csrfField() ?>
 
-                <div class="form-field <?= $errorFor('name') !== '' ? 'form-field--error' : '' ?>">
-                    <label for="item-name">Item name</label>
-                    <input
-                        class="input"
-                        id="item-name"
-                        name="name"
-                        type="text"
-                        maxlength="150"
-                        required
-                        value="<?= e((string) $field('name', '')) ?>"
-                        placeholder="e.g. Jollof rice with chicken"
-                    >
-                    <?php if ($errorFor('name') !== ''): ?>
-                        <p class="form-error"><?= e($errorFor('name')) ?></p>
-                    <?php endif; ?>
-                </div>
-
                 <div class="admin-form-row">
+                    <div class="form-field <?= $errorFor('name') !== '' ? 'form-field--error' : '' ?>">
+                        <label for="item-name">Item name</label>
+                        <input
+                            class="input"
+                            id="item-name"
+                            name="name"
+                            type="text"
+                            maxlength="150"
+                            required
+                            value="<?= e((string) $field('name', '')) ?>"
+                            placeholder="e.g. Jollof rice with chicken"
+                        >
+                        <?php if ($errorFor('name') !== ''): ?>
+                            <p class="form-error"><?= e($errorFor('name')) ?></p>
+                        <?php endif; ?>
+                    </div>
+
                     <div class="form-field <?= $errorFor('category_id') !== '' ? 'form-field--error' : '' ?>">
                         <label for="item-category">Category</label>
                         <select class="input" id="item-category" name="category_id">
@@ -143,7 +144,9 @@ $categoryAction = is_array($categoryForm)
                             <p class="form-error"><?= e($errorFor('category_id')) ?></p>
                         <?php endif; ?>
                     </div>
+                </div>
 
+                <div class="admin-form-row">
                     <div class="form-field <?= $errorFor('price') !== '' ? 'form-field--error' : '' ?>">
                         <label for="item-price">Price (<?= e((string) config('app.canteen.currency', 'NGN')) ?>)</label>
                         <input
@@ -163,24 +166,7 @@ $categoryAction = is_array($categoryForm)
                             <p class="form-error"><?= e($errorFor('price')) ?></p>
                         <?php endif; ?>
                     </div>
-                </div>
 
-                <div class="form-field <?= $errorFor('description') !== '' ? 'form-field--error' : '' ?>">
-                    <label for="item-description">Description <span class="form-hint">(optional)</span></label>
-                    <textarea
-                        class="input"
-                        id="item-description"
-                        name="description"
-                        rows="4"
-                        maxlength="2000"
-                        placeholder="A short description students will see on the menu."
-                    ><?= e((string) $field('description', '')) ?></textarea>
-                    <?php if ($errorFor('description') !== ''): ?>
-                        <p class="form-error"><?= e($errorFor('description')) ?></p>
-                    <?php endif; ?>
-                </div>
-
-                <div class="admin-form-row">
                     <div class="form-field">
                         <label for="item-order">Display order</label>
                         <input
@@ -195,8 +181,43 @@ $categoryAction = is_array($categoryForm)
                         >
                         <p class="form-hint">Lower numbers appear first within a category.</p>
                     </div>
+                </div>
 
-                    <label class="switch-field" for="item-active">
+                <div class="form-field <?= $errorFor('description') !== '' ? 'form-field--error' : '' ?>">
+                    <label for="item-description">Description <span class="muted">(optional)</span></label>
+                    <textarea
+                        class="input"
+                        id="item-description"
+                        name="description"
+                        rows="3"
+                        maxlength="2000"
+                        placeholder="A short description students will see on the menu."
+                    ><?= e((string) $field('description', '')) ?></textarea>
+                    <?php if ($errorFor('description') !== ''): ?>
+                        <p class="form-error"><?= e($errorFor('description')) ?></p>
+                    <?php endif; ?>
+                </div>
+
+                <div class="admin-form-row">
+                    <div class="form-field <?= $errorFor('image') !== '' ? 'form-field--error' : '' ?>">
+                        <label for="item-image">Food photo <span class="muted">(optional)</span></label>
+                        <input
+                            class="input input--file"
+                            id="item-image"
+                            name="image"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,image/gif"
+                        >
+                        <p class="form-hint">
+                            JPG, PNG, WebP or GIF, up to
+                            <?= e(number_format(((int) config('app.uploads.max_size', 2097152)) / 1048576, 1)) ?> MB.
+                        </p>
+                        <?php if ($errorFor('image') !== ''): ?>
+                            <p class="form-error"><?= e($errorFor('image')) ?></p>
+                        <?php endif; ?>
+                    </div>
+
+                    <label class="switch-field switch-field--card" for="item-active">
                         <input
                             id="item-active"
                             name="is_active"
@@ -205,28 +226,10 @@ $categoryAction = is_array($categoryForm)
                             <?= $checked($isActive) ?>
                         >
                         <span>
-                            <strong>Visible on the menu</strong>
-                            <small>Uncheck to archive without deleting history.</small>
+                            <strong>Available on the menu</strong>
+                            <small>Uncheck to hide the item without deleting its order history.</small>
                         </span>
                     </label>
-                </div>
-
-                <div class="form-field <?= $errorFor('image') !== '' ? 'form-field--error' : '' ?>">
-                    <label for="item-image">Menu image <span class="form-hint">(optional)</span></label>
-                    <input
-                        class="input input--file"
-                        id="item-image"
-                        name="image"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,image/gif"
-                    >
-                    <p class="form-hint">
-                        JPG, PNG, WebP or GIF, up to
-                        <?= e(number_format(((int) config('app.uploads.max_size', 2097152)) / 1048576, 1)) ?> MB.
-                    </p>
-                    <?php if ($errorFor('image') !== ''): ?>
-                        <p class="form-error"><?= e($errorFor('image')) ?></p>
-                    <?php endif; ?>
                 </div>
 
                 <?php if ($currentImage !== null): ?>
@@ -248,19 +251,122 @@ $categoryAction = is_array($categoryForm)
                     <?php endif; ?>
                 </div>
             </form>
-        </section>
+        </div>
+    </details>
 
-        <aside class="panel" id="categories" aria-labelledby="categories-heading">
-            <div class="panel__head">
-                <div>
-                    <p class="panel__eyebrow">Taxonomy</p>
-                    <h2 id="categories-heading"><?= is_array($categoryForm) ? 'Edit category' : 'Add a category' ?></h2>
-                </div>
-                <?php if (is_array($categoryForm)): ?>
-                    <a class="btn btn--ghost btn--sm" href="<?= e(url('admin/menu#categories')) ?>">Cancel</a>
-                <?php endif; ?>
+    <section class="panel" aria-labelledby="catalogue-heading">
+        <div class="panel__head">
+            <div>
+                <p class="panel__eyebrow">Catalogue</p>
+                <h2 id="catalogue-heading">All menu items</h2>
             </div>
+            <span class="badge badge--neutral"><?= e((string) $stats['total']) ?> total</span>
+        </div>
 
+        <?php if ($items === []): ?>
+            <div class="admin-empty">
+                <p>The menu is empty. Add your first item using the form above.</p>
+            </div>
+        <?php else: ?>
+            <div class="table-wrap">
+                <table class="route-table admin-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Item</th>
+                            <th scope="col">Category</th>
+                            <th scope="col">Price</th>
+                            <th scope="col">Availability</th>
+                            <th scope="col"><span class="sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($items as $item): ?>
+                            <?php
+                            [$stockClass, $stockText] = match ($item['stock_state']) {
+                                MenuItem::STOCK_AVAILABLE => [
+                                    'badge--success',
+                                    $item['stock_remaining'] . ' left',
+                                ],
+                                MenuItem::STOCK_LOW => [
+                                    'badge--warning',
+                                    'Low: ' . $item['stock_remaining'] . ' left',
+                                ],
+                                MenuItem::STOCK_OUT => ['badge--danger', 'Sold out'],
+                                default => ['badge--neutral', 'Not stocked'],
+                            };
+
+                            $thumbUrl = media_url((string) ($item['image_path'] ?? ''));
+                            ?>
+                            <tr>
+                                <td>
+                                    <div class="admin-item">
+                                        <span class="admin-thumb">
+                                            <?php if ($thumbUrl !== null): ?>
+                                                <img src="<?= e($thumbUrl) ?>" alt="" loading="lazy">
+                                            <?php else: ?>
+                                                <span aria-hidden="true"><?= e(mb_strtoupper(mb_substr((string) $item['name'], 0, 2))) ?></span>
+                                            <?php endif; ?>
+                                        </span>
+                                        <span class="admin-item__text">
+                                            <strong><?= e((string) $item['name']) ?></strong>
+                                            <small><?= e((string) $item['slug']) ?></small>
+                                        </span>
+                                    </div>
+                                </td>
+                                <td><?= e((string) ($item['category_name'] ?? 'Uncategorised')) ?></td>
+                                <td><strong><?= e(money($item['price'])) ?></strong></td>
+                                <td>
+                                    <div class="admin-availability">
+                                        <span class="badge <?= $item['is_active'] ? 'badge--success' : 'badge--neutral' ?>">
+                                            <?= $item['is_active'] ? 'Live' : 'Archived' ?>
+                                        </span>
+                                        <span class="badge <?= e($stockClass) ?>"><?= e($stockText) ?></span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="table-actions">
+                                        <a class="btn btn--ghost btn--sm"
+                                           href="<?= e(url('admin/menu/' . $item['id'] . '/edit')) ?>">
+                                            Edit
+                                        </a>
+
+                                        <form method="post" action="<?= e(url('admin/menu/' . $item['id'] . '/toggle')) ?>">
+                                            <?= Sanitizer::csrfField() ?>
+                                            <button class="btn btn--ghost btn--sm" type="submit">
+                                                <?= $item['is_active'] ? 'Archive' : 'Restore' ?>
+                                            </button>
+                                        </form>
+
+                                        <form
+                                            method="post"
+                                            action="<?= e(url('admin/menu/' . $item['id'] . '/delete')) ?>"
+                                            onsubmit="return confirm('Delete this menu item? Past orders keep their receipt snapshot.');"
+                                        >
+                                            <?= Sanitizer::csrfField() ?>
+                                            <button class="btn btn--danger btn--sm" type="submit">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </section>
+
+    <section class="panel category-panel" id="categories" aria-labelledby="categories-heading">
+        <div class="panel__head">
+            <div>
+                <p class="panel__eyebrow">Taxonomy</p>
+                <h2 id="categories-heading"><?= is_array($categoryForm) ? 'Edit category' : 'Add a category' ?></h2>
+            </div>
+            <?php if (is_array($categoryForm)): ?>
+                <a class="btn btn--ghost btn--sm" href="<?= e(url('admin/menu#categories')) ?>">Cancel</a>
+            <?php endif; ?>
+        </div>
+
+        <div class="admin-grid">
             <form class="form form--compact" method="post" action="<?= e($categoryAction) ?>">
                 <?= Sanitizer::csrfField() ?>
 
@@ -279,7 +385,7 @@ $categoryAction = is_array($categoryForm)
                 </div>
 
                 <div class="form-field">
-                    <label for="category-description">Description <span class="form-hint">(optional)</span></label>
+                    <label for="category-description">Description <span class="muted">(optional)</span></label>
                     <input
                         class="input"
                         id="category-description"
@@ -316,7 +422,7 @@ $categoryAction = is_array($categoryForm)
                         >
                         <span>
                             <strong>Visible</strong>
-                            <small>Hidden categories and their items disappear from the student menu.</small>
+                            <small>Hidden categories disappear from the student menu.</small>
                         </span>
                     </label>
                 </div>
@@ -330,7 +436,7 @@ $categoryAction = is_array($categoryForm)
                 <h3 class="category-list__title">Existing categories</h3>
 
                 <?php if ($categories === []): ?>
-                    <p class="muted">No categories yet. Create one above to organise the menu.</p>
+                    <p class="muted">No categories yet. Create one to organise the menu.</p>
                 <?php else: ?>
                     <ul class="category-list">
                         <?php foreach ($categories as $category): ?>
@@ -374,106 +480,6 @@ $categoryAction = is_array($categoryForm)
                     </ul>
                 <?php endif; ?>
             </div>
-        </aside>
-    </div>
-
-    <section class="panel" aria-labelledby="catalogue-heading">
-        <div class="panel__head">
-            <div>
-                <p class="panel__eyebrow">Catalogue</p>
-                <h2 id="catalogue-heading">All menu items</h2>
-            </div>
-            <span class="badge badge--neutral"><?= e((string) $stats['total']) ?> total</span>
         </div>
-
-        <?php if ($items === []): ?>
-            <div class="admin-empty">
-                <p>The menu is empty. Add your first item using the form above.</p>
-            </div>
-        <?php else: ?>
-            <div class="table-wrap">
-                <table class="route-table admin-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Item</th>
-                            <th scope="col">Category</th>
-                            <th scope="col">Price</th>
-                            <th scope="col">Stock today</th>
-                            <th scope="col">Status</th>
-                            <th scope="col"><span class="sr-only">Actions</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($items as $item): ?>
-                            <?php
-                            [$stockClass, $stockText] = match ($item['stock_state']) {
-                                MenuItem::STOCK_AVAILABLE => [
-                                    'badge--success',
-                                    $item['stock_remaining'] . ' of ' . $item['stock_total'],
-                                ],
-                                MenuItem::STOCK_LOW => [
-                                    'badge--warning',
-                                    'Low: ' . $item['stock_remaining'] . ' left',
-                                ],
-                                MenuItem::STOCK_OUT => ['badge--danger', 'Sold out'],
-                                default => ['badge--neutral', 'Not stocked'],
-                            };
-
-                            $thumbUrl = media_url((string) ($item['image_path'] ?? ''));
-                            ?>
-                            <tr>
-                                <td>
-                                    <div class="admin-item">
-                                        <span class="admin-thumb">
-                                            <?php if ($thumbUrl !== null): ?>
-                                                <img src="<?= e($thumbUrl) ?>" alt="" loading="lazy">
-                                            <?php else: ?>
-                                                <span aria-hidden="true"><?= e(mb_strtoupper(mb_substr((string) $item['name'], 0, 2))) ?></span>
-                                            <?php endif; ?>
-                                        </span>
-                                        <span class="admin-item__text">
-                                            <strong><?= e((string) $item['name']) ?></strong>
-                                            <small><?= e((string) $item['slug']) ?></small>
-                                        </span>
-                                    </div>
-                                </td>
-                                <td><?= e((string) ($item['category_name'] ?? 'Uncategorised')) ?></td>
-                                <td><?= e(money($item['price'])) ?></td>
-                                <td><span class="badge <?= e($stockClass) ?>"><?= e($stockText) ?></span></td>
-                                <td>
-                                    <span class="badge <?= $item['is_active'] ? 'badge--success' : 'badge--neutral' ?>">
-                                        <?= $item['is_active'] ? 'Live' : 'Archived' ?>
-                                    </span>
-                                </td>
-                                <td>
-                                    <div class="table-actions">
-                                        <a class="btn btn--ghost btn--sm"
-                                           href="<?= e(url('admin/menu/' . $item['id'] . '/edit')) ?>">
-                                            Edit
-                                        </a>
-
-                                        <form method="post" action="<?= e(url('admin/menu/' . $item['id'] . '/toggle')) ?>">
-                                            <?= Sanitizer::csrfField() ?>
-                                            <button class="btn btn--ghost btn--sm" type="submit">
-                                                <?= $item['is_active'] ? 'Archive' : 'Restore' ?>
-                                            </button>
-                                        </form>
-
-                                        <form
-                                            method="post"
-                                            action="<?= e(url('admin/menu/' . $item['id'] . '/delete')) ?>"
-                                            onsubmit="return confirm('Delete this menu item? Past orders keep their receipt snapshot.');"
-                                        >
-                                            <?= Sanitizer::csrfField() ?>
-                                            <button class="btn btn--danger btn--sm" type="submit">Delete</button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-        <?php endif; ?>
     </section>
 </div>

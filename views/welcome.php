@@ -1,6 +1,10 @@
 <?php
 /**
- * Landing page / infrastructure self-check.
+ * Public landing page.
+ *
+ * Presentation only: the front controller still supplies environment and
+ * database diagnostics for smoke tests, but the homepage now focuses on the
+ * canteen pre-ordering experience rather than raw developer output.
  *
  * @var string      $phpVersion
  * @var string      $environment
@@ -16,171 +20,171 @@ use App\Helpers\Auth;
 use App\Models\User;
 
 $currentUser = Auth::user();
-$authRoutes = ['/login', '/register', '/account', '/logout'];
+$isCustomer = Auth::canOrder();
+$isAdmin = Auth::isAdmin();
+$isStaff = Auth::isStaff();
 
-$phaseForRoute = static function (string $uri) use ($authRoutes): string {
-    if (in_array($uri, $authRoutes, true)) {
-        return '2 &middot; Authentication';
-    }
-
-    if ($uri === '/cart' || $uri === '/orders' || str_starts_with($uri, '/orders/')) {
-        return '4 &middot; Cart &amp; orders';
-    }
-
-    if ($uri === '/menu' || str_starts_with($uri, '/admin')) {
-        return '3 &middot; Menu &amp; inventory';
-    }
-
-    if ($uri === '/staff' || str_starts_with($uri, '/staff/')) {
-        return '5 &middot; Kitchen queue';
-    }
-
-    return '1 &middot; Infrastructure';
-};
+if ($currentUser !== null) {
+    $primaryHref = $isAdmin
+        ? url('admin/menu')
+        : ($isCustomer ? url('menu') : ($isStaff ? url('staff/queue') : url('account')));
+    $primaryLabel = $isAdmin
+        ? 'Manage the menu'
+        : ($isCustomer ? 'Browse today’s menu' : ($isStaff ? 'Open kitchen queue' : 'Open your account'));
+    $secondaryHref = $isCustomer ? url('orders') : url('account');
+    $secondaryLabel = $isCustomer ? 'Your orders' : 'Your account';
+} else {
+    $primaryHref = url('login');
+    $primaryLabel = 'Sign in';
+    $secondaryHref = url('register');
+    $secondaryLabel = 'Create account';
+}
 ?>
-<section class="hero">
-    <?php if ($currentUser !== null): ?>
-        <p class="eyebrow">
-            <span class="eyebrow__dot" aria-hidden="true"></span>
-            Signed in &middot; <?= e(User::roleLabel((string) $currentUser['role'])) ?>
-        </p>
-        <h1>Welcome back, <?= e(strtok((string) $currentUser['full_name'], ' ') ?: (string) $currentUser['full_name']) ?>.</h1>
-        <p class="hero__lede">
-            Your SkipLyne session is active. Browse today&rsquo;s live menu, build a cart,
-            reserve a pickup slot and watch the kitchen move your order to ready.
-        </p>
-    <?php else: ?>
-        <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> Phase 5 &middot; Kitchen is live</p>
-        <h1>SkipLyne is ready for the lunch rush.</h1>
-        <p class="hero__lede">
-            Secure accounts, a live menu with daily stock, pickup slots and a real-time
-            kitchen queue are wired up. Sign in as a student to order, as staff to run
-            service, or as an admin to manage the counter.
-        </p>
-    <?php endif; ?>
+<section class="home-hero">
+    <div class="container home-hero__inner">
+        <div class="home-hero__copy">
+            <p class="eyebrow">
+                <span class="eyebrow__dot" aria-hidden="true"></span>
+                School canteen pre-ordering
+            </p>
+            <h1>
+                Skip the lunch queue.
+                <span>Eat when you’re ready.</span>
+            </h1>
+            <p class="home-hero__lede">
+                Choose today’s meal, pick a pickup time that fits your timetable and collect
+                your food at the counter — no standing in line, no sold-out surprises.
+            </p>
 
-    <div class="hero__actions">
-        <?php if ($currentUser !== null): ?>
-            <a class="btn btn--primary" href="<?= e(url(Auth::isAdmin() ? 'admin/menu' : (Auth::canOrder() ? 'menu' : 'account'))) ?>">
-                <?= Auth::isAdmin() ? 'Manage the menu' : (Auth::canOrder() ? 'Browse the menu' : 'Open your account') ?>
-            </a>
-            <a class="btn btn--ghost" href="<?= e(url('account')) ?>">Open your account</a>
+            <div class="home-hero__actions">
+                <a class="btn btn--primary btn--lg" href="<?= e($primaryHref) ?>"><?= e($primaryLabel) ?></a>
+                <a class="btn btn--ghost btn--lg" href="<?= e($secondaryHref) ?>"><?= e($secondaryLabel) ?></a>
+            </div>
+
+            <ul class="home-hero__points" aria-label="SkipLyne benefits">
+                <li><span aria-hidden="true">&#10003;</span> Live daily stock</li>
+                <li><span aria-hidden="true">&#10003;</span> Pickup time you choose</li>
+                <li><span aria-hidden="true">&#10003;</span> Kitchen status updates</li>
+            </ul>
+
+            <?php if ($currentUser !== null): ?>
+                <p class="home-hero__welcome">
+                    Signed in as <strong><?= e((string) $currentUser['full_name']) ?></strong>
+                    <span class="badge badge--neutral"><?= e(User::roleLabel((string) $currentUser['role'])) ?></span>
+                </p>
+            <?php endif; ?>
+        </div>
+
+        <div class="home-hero__visual">
+            <div class="home-ticket" aria-label="Example pre-order ticket">
+                <div class="home-ticket__head">
+                    <span class="home-ticket__brand">SkipLyne pickup</span>
+                    <span class="badge badge--success">Ready</span>
+                </div>
+
+                <p class="home-ticket__number">#SL-261116</p>
+                <p class="home-ticket__time">Pickup today &middot; 12:30 PM</p>
+
+                <ul class="home-ticket__items">
+                    <li><span>2&times;</span> Jollof rice &amp; chicken</li>
+                    <li><span>1&times;</span> Fresh orange juice</li>
+                </ul>
+
+                <div class="home-ticket__total">
+                    <span>Total</span>
+                    <strong><?= e(money(1450)) ?></strong>
+                </div>
+
+                <p class="home-ticket__foot">
+                    <span class="home-ticket__dot" aria-hidden="true"></span>
+                    The kitchen will mark it ready when it leaves the pass.
+                </p>
+            </div>
+
+            <div class="home-float-card home-float-card--stock">
+                <span class="home-float-card__icon" aria-hidden="true">&#127869;</span>
+                <span>
+                    <strong>Live menu</strong>
+                    <small>Stock updates as orders come in</small>
+                </span>
+            </div>
+
+            <div class="home-float-card home-float-card--queue">
+                <span class="home-float-card__icon" aria-hidden="true">&#9203;</span>
+                <span>
+                    <strong>Queue skipped</strong>
+                    <small>Collect at your pickup time</small>
+                </span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="container home-section" aria-labelledby="how-heading">
+    <div class="home-section__head">
+        <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> How pre-ordering works</p>
+        <h2 id="how-heading">Three steps to a calmer lunch break</h2>
+        <p class="home-section__lede">
+            SkipLyne keeps the canteen moving by taking the order before the rush starts.
+        </p>
+    </div>
+
+    <ol class="home-steps">
+        <li class="home-step">
+            <span class="home-step__number">1</span>
+            <h3>Choose your meal</h3>
+            <p>Browse today’s menu, filter by category and see exactly how many portions are left.</p>
+        </li>
+        <li class="home-step">
+            <span class="home-step__number">2</span>
+            <h3>Pick a pickup time</h3>
+            <p>Build your cart, choose a slot that fits your break and confirm your pre-order.</p>
+        </li>
+        <li class="home-step">
+            <span class="home-step__number">3</span>
+            <h3>Collect at the counter</h3>
+            <p>Watch your order move to Ready for Pickup, then collect it without queueing.</p>
+        </li>
+    </ol>
+</section>
+
+<section class="container home-audiences" aria-labelledby="audiences-heading">
+    <div class="home-audiences__head">
+        <p class="eyebrow">Built for the whole school</p>
+        <h2 id="audiences-heading">One canteen, three simple views</h2>
+    </div>
+
+    <div class="home-audience-grid">
+        <article class="home-audience">
+            <span class="home-audience__icon" aria-hidden="true">&#127891;</span>
+            <h3>Students &amp; teachers</h3>
+            <p>Pre-order between classes and pick up lunch without losing your break.</p>
+        </article>
+        <article class="home-audience">
+            <span class="home-audience__icon" aria-hidden="true">&#128106;</span>
+            <h3>Parents</h3>
+            <p>Order a school lunch in advance and know it will be waiting at the counter.</p>
+        </article>
+        <article class="home-audience">
+            <span class="home-audience__icon" aria-hidden="true">&#128104;&#8205;&#127859;</span>
+            <h3>Canteen team</h3>
+            <p>Run service from a live board that moves each ticket from pending to ready.</p>
+        </article>
+    </div>
+</section>
+
+<section class="container home-cta">
+    <div class="home-cta__copy">
+        <p class="eyebrow">Lunch, sorted</p>
+        <h2>Ready to skip the queue?</h2>
+        <p>Sign in to see today’s menu and reserve your pickup slot.</p>
+    </div>
+    <div class="home-cta__actions">
+        <?php if ($currentUser === null): ?>
+            <a class="btn btn--primary btn--lg" href="<?= e(url('login')) ?>">Sign in</a>
+            <a class="btn btn--ghost btn--lg" href="<?= e(url('register')) ?>">Create account</a>
         <?php else: ?>
-            <a class="btn btn--primary" href="<?= e(url('login')) ?>">Sign in</a>
-            <a class="btn btn--ghost" href="<?= e(url('register')) ?>">Create account</a>
+            <a class="btn btn--primary btn--lg" href="<?= e($primaryHref) ?>"><?= e($primaryLabel) ?></a>
         <?php endif; ?>
     </div>
 </section>
-
-<section id="system-status" class="panel" aria-labelledby="system-status-heading">
-    <div class="panel__head">
-        <div>
-            <p class="panel__eyebrow">Diagnostics</p>
-            <h2 id="system-status-heading">System status</h2>
-        </div>
-        <span class="badge badge--success">Router active</span>
-    </div>
-
-    <dl class="status-grid">
-        <div class="status-grid__item">
-            <dt>PHP runtime</dt>
-            <dd><?= e($phpVersion) ?> <span class="status-grid__hint">8.1+ required</span></dd>
-        </div>
-
-        <div class="status-grid__item">
-            <dt>Environment</dt>
-            <dd>
-                <span class="badge badge--neutral"><?= e($environment) ?></span>
-                <?php if ($debug): ?>
-                    <span class="badge badge--warning">debug on</span>
-                <?php endif; ?>
-            </dd>
-        </div>
-
-        <div class="status-grid__item">
-            <dt>Autoloader</dt>
-            <dd><?= e($autoloader) ?></dd>
-        </div>
-
-        <div class="status-grid__item">
-            <dt>Timezone</dt>
-            <dd><?= e($timezone) ?></dd>
-        </div>
-
-        <div class="status-grid__item">
-            <dt>Session</dt>
-            <dd>
-                <?php if ($currentUser !== null): ?>
-                    <span class="badge badge--success">Authenticated</span>
-                    <span class="status-grid__hint"><?= e((string) $currentUser['email']) ?></span>
-                <?php else: ?>
-                    <span class="badge badge--neutral">Guest</span>
-                    <span class="status-grid__hint">No active account session.</span>
-                <?php endif; ?>
-            </dd>
-        </div>
-
-        <div class="status-grid__item">
-            <dt>Security</dt>
-            <dd>
-                <span class="badge badge--success">CSRF protected</span>
-                <span class="status-grid__hint">Prepared statements &middot; hashed passwords</span>
-            </dd>
-        </div>
-
-        <div class="status-grid__item status-grid__item--wide">
-            <dt>Database</dt>
-            <dd>
-                <?php if ($databaseConnected): ?>
-                    <span class="badge badge--success">Connected</span>
-                    <span class="status-grid__hint"><?= e((string) config('database.database')) ?> is accepting queries.</span>
-                <?php else: ?>
-                    <span class="badge badge--danger">Not connected</span>
-                    <span class="status-grid__hint">
-                        Run <code>database/schema.sql</code> in MySQL, then confirm the credentials in <code>.env</code>.
-                    </span>
-                    <?php if ($debug && $databaseError !== null): ?>
-                        <p class="status-grid__error"><?= e($databaseError) ?></p>
-                    <?php endif; ?>
-                <?php endif; ?>
-            </dd>
-        </div>
-    </dl>
-</section>
-
-<section class="panel" aria-labelledby="routes-heading">
-    <div class="panel__head">
-        <div>
-            <p class="panel__eyebrow">Router table</p>
-            <h2 id="routes-heading">Registered routes</h2>
-        </div>
-        <span class="badge badge--neutral"><?= e((string) count($routes)) ?> route<?= count($routes) === 1 ? '' : 's' ?></span>
-    </div>
-
-    <div class="table-wrap">
-        <table class="route-table">
-            <thead>
-                <tr>
-                    <th scope="col">Method</th>
-                    <th scope="col">URI</th>
-                    <th scope="col">Phase</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($routes as $route): ?>
-                    <?php $phase = $phaseForRoute((string) $route['uri']); ?>
-                    <tr>
-                        <td><span class="method method--<?= e(strtolower($route['method'])) ?>"><?= e($route['method']) ?></span></td>
-                        <td><code><?= e($route['uri']) ?></code></td>
-                        <td class="muted"><?= $phase ?></td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
-</section>
-
-<aside class="callout">
-    <h2>Next up: Phase 5</h2>
-    <p>Kitchen queue &mdash; staff move orders from pending through preparing to ready for pickup, with live status updates for customers.</p>
-</aside>

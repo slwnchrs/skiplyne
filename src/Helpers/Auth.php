@@ -234,13 +234,13 @@ final class Auth
     /**
      * Landing page after login, chosen by role.
      *
-     * Admins land on menu management, students and teachers on the live menu,
+     * Admins land on the dashboard, students and teachers on the live menu,
      * and staff on the kitchen queue.
      */
     public static function homePath(?string $role = null): string
     {
         return match ($role) {
-            User::ROLE_ADMIN => '/admin/menu',
+            User::ROLE_ADMIN => '/admin',
             User::ROLE_STAFF => '/staff/queue',
             User::ROLE_STUDENT, User::ROLE_TEACHER => '/menu',
             default => '/account',

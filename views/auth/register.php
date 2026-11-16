@@ -14,93 +14,89 @@ $old = $old ?? [];
 $roles = $roles ?? ['student' => 'Student'];
 $selectedRole = (string) ($old['role'] ?? 'student');
 ?>
-<div class="container">
-    <section class="auth-shell" aria-labelledby="register-heading">
-        <aside class="auth-aside auth-aside--register">
-            <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> Join SkipLyne</p>
-            <h1>Your lunch break,<br>on your schedule.</h1>
-            <p class="auth-aside__lede">
-                Create an account once, then pre-order from any phone or school computer.
-                Teachers get the same fast pickup flow as students.
+<div class="container auth-page">
+    <section class="auth-card auth-card--centered auth-card--register" aria-labelledby="register-heading">
+        <header class="auth-card__head">
+            <a class="auth-brand" href="<?= e(url('/')) ?>" aria-label="SkipLyne home">
+                <span class="brand__mark" aria-hidden="true">SL</span>
+                <span>SkipLyne</span>
+            </a>
+
+            <p class="panel__eyebrow">New account</p>
+            <h1 id="register-heading">Create your account</h1>
+            <p class="muted">
+                Students and teachers can self-register. Staff and administrator accounts are
+                provisioned by the school.
             </p>
-            <ol class="auth-steps">
-                <li><strong>Create your account</strong><span>Students and teachers can self-register.</span></li>
-                <li><strong>Build your order</strong><span>Pick from today&rsquo;s menu and live stock levels.</span></li>
-                <li><strong>Collect on time</strong><span>Watch the kitchen move your order to ready.</span></li>
-            </ol>
-        </aside>
+        </header>
 
-        <div class="auth-card">
-            <header class="auth-card__head">
-                <p class="panel__eyebrow">New account</p>
-                <h2 id="register-heading">Create your SkipLyne account</h2>
-                <p class="muted">Staff and administrator accounts are provisioned by the school.</p>
-            </header>
+        <?php if (!empty($errors['form'])): ?>
+            <div class="alert alert--error" role="alert"><?= e($errors['form']) ?></div>
+        <?php endif; ?>
 
-            <?php if (!empty($errors['form'])): ?>
-                <div class="alert alert--error" role="alert"><?= e($errors['form']) ?></div>
-            <?php endif; ?>
+        <form method="post" action="<?= e(url('register')) ?>" class="form" novalidate>
+            <?= Sanitizer::csrfField() ?>
 
-            <form method="post" action="<?= e(url('register')) ?>" class="form" novalidate>
-                <?= Sanitizer::csrfField() ?>
+            <div class="form-field<?= isset($errors['full_name']) ? ' form-field--error' : '' ?>">
+                <label for="full_name">Full name</label>
+                <input
+                    id="full_name"
+                    name="full_name"
+                    type="text"
+                    class="input"
+                    value="<?= e($old['full_name'] ?? '') ?>"
+                    autocomplete="name"
+                    maxlength="120"
+                    placeholder="e.g. Ada Okafor"
+                    required
+                    <?= isset($errors['full_name']) ? 'aria-invalid="true" aria-describedby="full_name-error"' : '' ?>
+                >
+                <?php if (isset($errors['full_name'])): ?>
+                    <p class="form-error" id="full_name-error"><?= e($errors['full_name']) ?></p>
+                <?php endif; ?>
+            </div>
 
-                <div class="form-field<?= isset($errors['full_name']) ? ' form-field--error' : '' ?>">
-                    <label for="full_name">Full name</label>
-                    <input
-                        id="full_name"
-                        name="full_name"
-                        type="text"
-                        class="input"
-                        value="<?= e($old['full_name'] ?? '') ?>"
-                        autocomplete="name"
-                        maxlength="120"
-                        required
-                        <?= isset($errors['full_name']) ? 'aria-invalid="true" aria-describedby="full_name-error"' : '' ?>
-                    >
-                    <?php if (isset($errors['full_name'])): ?>
-                        <p class="form-error" id="full_name-error"><?= e($errors['full_name']) ?></p>
-                    <?php endif; ?>
-                </div>
+            <div class="form-field<?= isset($errors['email']) ? ' form-field--error' : '' ?>">
+                <label for="email">School email address</label>
+                <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    class="input"
+                    value="<?= e($old['email'] ?? '') ?>"
+                    autocomplete="email"
+                    inputmode="email"
+                    maxlength="190"
+                    placeholder="you@school.edu"
+                    required
+                    <?= isset($errors['email']) ? 'aria-invalid="true" aria-describedby="email-error"' : '' ?>
+                >
+                <?php if (isset($errors['email'])): ?>
+                    <p class="form-error" id="email-error"><?= e($errors['email']) ?></p>
+                <?php endif; ?>
+            </div>
 
-                <div class="form-field<?= isset($errors['email']) ? ' form-field--error' : '' ?>">
-                    <label for="email">School email address</label>
-                    <input
-                        id="email"
-                        name="email"
-                        type="email"
-                        class="input"
-                        value="<?= e($old['email'] ?? '') ?>"
-                        autocomplete="email"
-                        inputmode="email"
-                        maxlength="190"
-                        required
-                        <?= isset($errors['email']) ? 'aria-invalid="true" aria-describedby="email-error"' : '' ?>
-                    >
-                    <?php if (isset($errors['email'])): ?>
-                        <p class="form-error" id="email-error"><?= e($errors['email']) ?></p>
-                    <?php endif; ?>
-                </div>
+            <div class="form-field<?= isset($errors['role']) ? ' form-field--error' : '' ?>">
+                <label for="role">I am a</label>
+                <select
+                    id="role"
+                    name="role"
+                    class="input"
+                    required
+                    <?= isset($errors['role']) ? 'aria-invalid="true" aria-describedby="role-error"' : '' ?>
+                >
+                    <?php foreach ($roles as $value => $label): ?>
+                        <option value="<?= e($value) ?>" <?= $selectedRole === $value ? 'selected' : '' ?>>
+                            <?= e($label) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <?php if (isset($errors['role'])): ?>
+                    <p class="form-error" id="role-error"><?= e($errors['role']) ?></p>
+                <?php endif; ?>
+            </div>
 
-                <div class="form-field<?= isset($errors['role']) ? ' form-field--error' : '' ?>">
-                    <label for="role">I am a</label>
-                    <select
-                        id="role"
-                        name="role"
-                        class="input"
-                        required
-                        <?= isset($errors['role']) ? 'aria-invalid="true" aria-describedby="role-error"' : '' ?>
-                    >
-                        <?php foreach ($roles as $value => $label): ?>
-                            <option value="<?= e($value) ?>" <?= $selectedRole === $value ? 'selected' : '' ?>>
-                                <?= e($label) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                    <?php if (isset($errors['role'])): ?>
-                        <p class="form-error" id="role-error"><?= e($errors['role']) ?></p>
-                    <?php endif; ?>
-                </div>
-
+            <div class="form-row">
                 <div class="form-field<?= isset($errors['password']) ? ' form-field--error' : '' ?>">
                     <label for="password">Password</label>
                     <input
@@ -137,13 +133,13 @@ $selectedRole = (string) ($old['role'] ?? 'student');
                         <p class="form-error" id="password_confirmation-error"><?= e($errors['password_confirmation']) ?></p>
                     <?php endif; ?>
                 </div>
+            </div>
 
-                <button type="submit" class="btn btn--primary btn--block">Create account</button>
-            </form>
+            <button type="submit" class="btn btn--primary btn--block btn--lg">Create account</button>
+        </form>
 
-            <p class="auth-switch">
-                Already have an account? <a href="<?= e(url('login')) ?>">Sign in instead</a>
-            </p>
-        </div>
+        <p class="auth-switch">
+            Already have an account? <a href="<?= e(url('login')) ?>">Sign in instead</a>
+        </p>
     </section>
 </div>

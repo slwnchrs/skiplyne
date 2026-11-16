@@ -18,7 +18,7 @@ $formatWhen = static function (mixed $value, string $format = 'j M Y, g:i A'): s
     return $timestamp === false ? '—' : date($format, $timestamp);
 };
 ?>
-<div class="container">
+<div class="container" id="active-order">
     <header class="page-head">
         <div>
             <p class="eyebrow">
@@ -27,7 +27,7 @@ $formatWhen = static function (mixed $value, string $format = 'j M Y, g:i A'): s
             </p>
             <h1>Your receipts</h1>
             <p class="page-head__lede">
-                Every order you place is kept here with its pickup time, kitchen status
+                Every pre-order you place is kept here with its pickup time, kitchen status
                 and the exact prices you paid.
             </p>
         </div>
@@ -57,51 +57,61 @@ $formatWhen = static function (mixed $value, string $format = 'j M Y, g:i A'): s
             <span class="history-empty__icon" aria-hidden="true">&#129379;</span>
             <h2 id="history-empty-heading">No orders yet</h2>
             <p class="muted">
-                When you place your first order it will appear here with a receipt you
+                When you place your first pre-order it will appear here with a receipt you
                 can open any time.
             </p>
             <a class="btn btn--primary" href="<?= e(url('menu')) ?>">Browse today&rsquo;s menu</a>
         </section>
     <?php else: ?>
-        <div class="order-list">
-            <?php foreach ($orders as $order): ?>
-                <article class="order-card">
-                    <div class="order-card__head">
-                        <div>
-                            <p class="order-card__number"><?= e((string) $order['order_number']) ?></p>
-                            <h2>
-                                <?= e((string) $order['item_count']) ?>
-                                item<?= (int) $order['item_count'] === 1 ? '' : 's' ?>
-                                &middot; <?= e(money($order['total_amount'])) ?>
-                            </h2>
-                        </div>
-                        <span class="badge badge--<?= e((string) $order['status_tone']) ?>">
-                            <?= e((string) $order['status_label']) ?>
-                        </span>
-                    </div>
+        <section class="panel" aria-labelledby="history-table-heading">
+            <div class="panel__head">
+                <div>
+                    <p class="panel__eyebrow">Receipts</p>
+                    <h2 id="history-table-heading">All orders</h2>
+                </div>
+                <span class="badge badge--neutral"><?= e((string) count($orders)) ?> total</span>
+            </div>
 
-                    <dl class="order-card__facts">
-                        <div>
-                            <dt>Placed</dt>
-                            <dd><?= e($formatWhen($order['placed_at'] ?? null)) ?></dd>
-                        </div>
-                        <div>
-                            <dt>Pickup</dt>
-                            <dd><?= e($formatWhen($order['pickup_time'] ?? null)) ?></dd>
-                        </div>
-                        <div>
-                            <dt>Total</dt>
-                            <dd><?= e(money($order['total_amount'])) ?></dd>
-                        </div>
-                    </dl>
-
-                    <div class="order-card__actions">
-                        <a class="btn btn--ghost btn--sm" href="<?= e(url('orders/' . $order['id'])) ?>">
-                            View receipt
-                        </a>
-                    </div>
-                </article>
-            <?php endforeach; ?>
-        </div>
+            <div class="table-wrap">
+                <table class="receipt-table history-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Order ID</th>
+                            <th scope="col">Pickup time</th>
+                            <th scope="col">Items</th>
+                            <th scope="col">Total</th>
+                            <th scope="col">Status</th>
+                            <th scope="col"><span class="sr-only">Receipt</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($orders as $order): ?>
+                            <tr>
+                                <td>
+                                    <strong class="history-table__number"><?= e((string) $order['order_number']) ?></strong>
+                                    <span class="history-table__date"><?= e($formatWhen($order['placed_at'] ?? null)) ?></span>
+                                </td>
+                                <td><?= e($formatWhen($order['pickup_time'] ?? null)) ?></td>
+                                <td>
+                                    <?= e((string) $order['item_count']) ?>
+                                    item<?= (int) $order['item_count'] === 1 ? '' : 's' ?>
+                                </td>
+                                <td><strong><?= e(money($order['total_amount'])) ?></strong></td>
+                                <td>
+                                    <span class="badge badge--<?= e((string) $order['status_tone']) ?>">
+                                        <?= e((string) $order['status_label']) ?>
+                                    </span>
+                                </td>
+                                <td class="history-table__action">
+                                    <a class="btn btn--ghost btn--sm" href="<?= e(url('orders/' . $order['id'])) ?>">
+                                        View receipt
+                                    </a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
     <?php endif; ?>
 </div>

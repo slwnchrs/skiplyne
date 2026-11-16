@@ -19,9 +19,9 @@ $formatWhen = static function (mixed $value, string $format = 'l j M Y, g:i A'):
 };
 
 $timeline = [
-    Order::STATUS_PENDING => ['Placed', 'The kitchen has your order.'],
+    Order::STATUS_PENDING => ['Pending', 'The kitchen has your order.'],
     Order::STATUS_PREPARING => ['Preparing', 'Your food is being cooked.'],
-    Order::STATUS_READY => ['Ready', 'Collect it at the counter.'],
+    Order::STATUS_READY => ['Ready for Pickup', 'Collect it at the counter.'],
     Order::STATUS_COMPLETED => ['Completed', 'Enjoy your lunch.'],
 ];
 
@@ -57,7 +57,7 @@ $items = is_array($order['items'] ?? null) ? $order['items'] : [];
         <div>
             <p class="eyebrow">
                 <span class="eyebrow__dot" aria-hidden="true"></span>
-                Receipt
+                Order receipt
             </p>
             <h1>Order <?= e((string) $order['order_number']) ?></h1>
             <p class="page-head__lede">
@@ -112,7 +112,7 @@ $items = is_array($order['items'] ?? null) ? $order['items'] : [];
     </ol>
 
     <div class="order-detail-layout">
-        <section class="panel" aria-labelledby="receipt-items-heading">
+        <section class="panel order-receipt" aria-labelledby="receipt-items-heading">
             <div class="panel__head">
                 <div>
                     <p class="panel__eyebrow">What you ordered</p>
