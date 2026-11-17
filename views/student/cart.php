@@ -18,7 +18,7 @@ use App\Helpers\Sanitizer;
 $cartConfig = [
     'storageKey' => $storageKey,
     'maxItems' => $maxItems,
-    'currencySymbol' => (string) config('app.canteen.currency_symbol', '₦'),
+    'currencySymbol' => (string) config('app.canteen.currency_symbol', '₱'),
     'catalogue' => $catalogue,
 ];
 

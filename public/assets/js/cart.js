@@ -14,7 +14,7 @@
     var CONFIG = {
         storageKey: DEFAULT_STORAGE_KEY,
         maxItems: 20,
-        currencySymbol: '\u20a6',
+        currencySymbol: '\u20b1',
         catalogue: {}
     };
 
@@ -186,7 +186,7 @@
             amount = 0;
         }
 
-        return CONFIG.currencySymbol + amount.toLocaleString('en-NG', {
+        return CONFIG.currencySymbol + amount.toLocaleString('en-PH', {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
         });

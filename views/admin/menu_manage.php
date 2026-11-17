@@ -148,7 +148,7 @@ $keepFormOpen = $isEdit || $errors !== [];
 
                 <div class="admin-form-row">
                     <div class="form-field <?= $errorFor('price') !== '' ? 'form-field--error' : '' ?>">
-                        <label for="item-price">Price (<?= e((string) config('app.canteen.currency', 'NGN')) ?>)</label>
+                        <label for="item-price">Price (<?= e((string) config('app.canteen.currency', 'PHP')) ?>)</label>
                         <input
                             class="input"
                             id="item-price"

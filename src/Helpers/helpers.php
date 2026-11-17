@@ -122,7 +122,7 @@ function asset(string $path = ''): string
  */
 function money(float|int|string|null $amount): string
 {
-    $symbol = (string) config('app.canteen.currency_symbol', '₦');
+    $symbol = (string) config('app.canteen.currency_symbol', '₱');
 
     return $symbol . number_format((float) ($amount ?? 0), 2);
 }

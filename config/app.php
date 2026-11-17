@@ -32,8 +32,8 @@ return [
      * Business rules used by the ordering workflow (Phases 3-5).
      */
     'canteen' => [
-        'currency' => (string) env('CANTEEN_CURRENCY', 'NGN'),
-        'currency_symbol' => (string) env('CANTEEN_CURRENCY_SYMBOL', '₦'),
+        'currency' => (string) env('CANTEEN_CURRENCY', 'PHP'),
+        'currency_symbol' => (string) env('CANTEEN_CURRENCY_SYMBOL', '₱'),
         'pickup_slot_minutes' => max(5, (int) env('CANTEEN_PICKUP_SLOT_MINUTES', 15)),
         'max_items_per_order' => max(1, (int) env('CANTEEN_MAX_ORDER_ITEMS', 20)),
     ],
