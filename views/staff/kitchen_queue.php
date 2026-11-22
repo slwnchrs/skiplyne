@@ -62,6 +62,21 @@ $refreshMs = isset($refreshMs) ? max(5000, (int) $refreshMs) : 10000;
         </p>
     </div>
 
+    <nav class="kitchen-filters" aria-label="Filter orders">
+        <button type="button" class="kitchen-filter is-active" data-queue-filter="all" aria-pressed="true">
+            All <span data-filter-count="all"><?= e((string) $summary['active']) ?></span>
+        </button>
+        <button type="button" class="kitchen-filter" data-queue-filter="pending" aria-pressed="false">
+            New <span data-filter-count="pending"><?= e((string) $summary['pending']) ?></span>
+        </button>
+        <button type="button" class="kitchen-filter" data-queue-filter="preparing" aria-pressed="false">
+            Preparing <span data-filter-count="preparing"><?= e((string) $summary['preparing']) ?></span>
+        </button>
+        <button type="button" class="kitchen-filter" data-queue-filter="ready_for_pickup" aria-pressed="false">
+            Ready <span data-filter-count="ready"><?= e((string) $summary['ready']) ?></span>
+        </button>
+    </nav>
+
     <div class="alert alert--error kitchen-alert" data-queue-alert role="alert" hidden></div>
 
     <section

@@ -12,6 +12,7 @@
  */
 
 use App\Models\MenuItem;
+use App\Helpers\Auth;
 
 $filterUrl = static function (array $overrides = []) use ($filters): string {
     $category = array_key_exists('category', $overrides) ? $overrides['category'] : $filters['category'];
@@ -27,33 +28,68 @@ $filterUrl = static function (array $overrides = []) use ($filters): string {
 
 $hasFilters = $filters['category'] !== '' || $filters['q'] !== '';
 $resultCount = count($items);
+$menuCatalogue = [];
+
+foreach ($items as $menuItem) {
+    $menuCatalogue[(string) $menuItem['id']] = [
+        'id' => (int) $menuItem['id'],
+        'name' => (string) $menuItem['name'],
+        'price' => (float) $menuItem['price'],
+        'stock' => (int) ($menuItem['stock_remaining'] ?? 0),
+        'available' => (bool) $menuItem['is_available'],
+        'category' => (string) ($menuItem['category_name'] ?? ''),
+    ];
+}
+
+$menuCatalogueJson = json_encode(
+    $menuCatalogue,
+    JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
+) ?: '{}';
+$customerName = Auth::name() ?? 'there';
+$firstName = explode(' ', trim($customerName))[0] ?: 'there';
+$categoryIcon = static function (string $name): string {
+    $name = mb_strtolower($name);
+
+    return match (true) {
+        str_contains($name, 'breakfast') => '&#127859;',
+        str_contains($name, 'rice'), str_contains($name, 'meal'), str_contains($name, 'soup') => '&#127834;',
+        str_contains($name, 'snack'), str_contains($name, 'fried') => '&#127839;',
+        str_contains($name, 'beverage'), str_contains($name, 'drink'), str_contains($name, 'juice') => '&#129380;',
+        default => '&#127869;',
+    };
+};
 ?>
-<div class="container menu-shell">
-    <header class="page-head menu-head">
+<div class="container menu-shell menu-shell--shop">
+    <header class="menu-head">
         <div>
-            <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> Live canteen menu</p>
-            <h1>Today&rsquo;s menu</h1>
-            <p class="page-head__lede">
-                Freshly served on <time datetime="<?= e($today) ?>"><?= e(date('l, j F Y', strtotime($today))) ?></time>.
-                Stock updates as orders come in.
-            </p>
+            <p class="menu-head__eyebrow">SkipLyne <span>/</span> Today&rsquo;s menu</p>
+            <h1><?= $selectedCategory !== null ? e((string) $selectedCategory['name']) : ($filters['q'] !== '' ? 'Search results' : 'All items') ?></h1>
         </div>
-        <div class="menu-head__meta" aria-label="Today's availability">
-            <span class="pill pill--success"><?= e((string) $stats['available']) ?> available</span>
-            <?php if ($stats['low'] > 0): ?>
-                <span class="pill pill--warning"><?= e((string) $stats['low']) ?> low stock</span>
-            <?php endif; ?>
-            <span class="pill pill--danger"><?= e((string) ($stats['sold_out'] + $stats['unavailable'])) ?> sold out</span>
-            <a class="btn btn--primary btn--sm" href="<?= e(url('cart')) ?>">Open cart</a>
-        </div>
+        <time class="menu-head__date" datetime="<?= e($today) ?>"><?= e(date('D, j M', strtotime($today))) ?></time>
     </header>
 
-    <section class="menu-toolbar" aria-label="Search and filter the menu">
-        <form class="menu-search" method="get" action="<?= e(url('menu')) ?>" role="search">
+    <section class="menu-promo" aria-labelledby="menu-promo-heading">
+        <div class="menu-promo__content">
+            <p class="menu-promo__eyebrow">Good food, no waiting</p>
+            <h2 id="menu-promo-heading">Hello, <?= e($firstName) ?>!</h2>
+            <p>Fast pre-ordering on the counter. Pick your favorites and we&rsquo;ll have lunch ready when you are.</p>
+            <a class="menu-promo__button" href="#popular-dishes">Explore the menu <span aria-hidden="true">&rarr;</span></a>
+        </div>
+        <svg class="menu-promo__art" viewBox="0 0 260 190" role="img" aria-label="A scooter carrying a bag of lunch">
+            <circle cx="145" cy="94" r="78" fill="#FDBA74" opacity=".38"/>
+            <path d="M53 119h26l24-39h39l26 39h28" fill="none" stroke="#7C2D12" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"/>
+            <circle cx="79" cy="131" r="20" fill="#FFF7ED" stroke="#7C2D12" stroke-width="8"/>
+            <circle cx="197" cy="131" r="20" fill="#FFF7ED" stroke="#7C2D12" stroke-width="8"/>
+            <path d="m100 80 20-30h36l17 30M112 50l-9-13m48 13 9-13M117 65h26" fill="none" stroke="#7C2D12" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"/>
+            <path d="M151 45h42l10 35h-54z" fill="#10B981" stroke="#7C2D12" stroke-linejoin="round" stroke-width="6"/>
+            <path d="M163 57h18" stroke="#FFF7ED" stroke-linecap="round" stroke-width="5"/>
+            <path d="m35 74 9-8m151-28 7-10m23 47 10-2" stroke="#F97316" stroke-linecap="round" stroke-width="5"/>
+            <path d="M118 103h20" stroke="#F97316" stroke-linecap="round" stroke-width="7"/>
+        </svg>
+        <form class="menu-search menu-search--compact menu-promo__search" method="get" action="<?= e(url('menu')) ?>" role="search">
             <?php if ($filters['category'] !== ''): ?>
                 <input type="hidden" name="category" value="<?= e($filters['category']) ?>">
             <?php endif; ?>
-
             <label class="sr-only" for="menu-search">Search the menu</label>
             <input
                 class="input menu-search__input"
@@ -61,89 +97,76 @@ $resultCount = count($items);
                 type="search"
                 name="q"
                 value="<?= e($filters['q']) ?>"
-                placeholder="Search dishes, drinks or snacks…"
+                placeholder="Search dishes..."
                 maxlength="80"
                 autocomplete="off"
             >
-            <button class="btn btn--primary" type="submit">Search</button>
-
-            <?php if ($hasFilters): ?>
-                <a class="btn btn--ghost" href="<?= e(url('menu')) ?>">Clear</a>
-            <?php endif; ?>
+            <button class="menu-search__button" type="submit" aria-label="Search">
+                <span aria-hidden="true">&#8594;</span>
+            </button>
         </form>
-
-        <nav class="chip-row" aria-label="Filter by category">
-            <a class="chip <?= $filters['category'] === '' ? 'is-active' : '' ?>"
-               href="<?= e($filterUrl(['category' => ''])) ?>"
-               <?= $filters['category'] === '' ? 'aria-current="page"' : '' ?>>
-                All
-            </a>
-
-            <?php foreach ($categories as $category): ?>
-                <?php $isActive = $filters['category'] === (string) $category['slug']; ?>
-                <a class="chip <?= $isActive ? 'is-active' : '' ?>"
-                   href="<?= e($filterUrl(['category' => (string) $category['slug']])) ?>"
-                   <?= $isActive ? 'aria-current="page"' : '' ?>>
-                    <?= e((string) $category['name']) ?>
-                    <span class="chip__count"><?= e((string) $category['item_count']) ?></span>
-                </a>
-            <?php endforeach; ?>
-        </nav>
     </section>
 
-    <div class="menu-results-head">
-        <h2>
-            <?php if ($selectedCategory !== null): ?>
-                <?= e((string) $selectedCategory['name']) ?>
-            <?php elseif ($filters['q'] !== ''): ?>
-                Results for &ldquo;<?= e($filters['q']) ?>&rdquo;
+    <nav class="chip-row menu-chip-row" aria-label="Filter by category">
+        <a class="chip <?= $filters['category'] === '' ? 'is-active' : '' ?>"
+           href="<?= e($filterUrl(['category' => ''])) ?>"
+           <?= $filters['category'] === '' ? 'aria-current="page"' : '' ?>>
+            <span class="menu-category__icon" aria-hidden="true">&#127869;</span>
+            All items
+            <span class="menu-category__arrow" aria-hidden="true">&rsaquo;</span>
+        </a>
+
+        <?php foreach ($categories as $category): ?>
+            <?php $isActive = $filters['category'] === (string) $category['slug']; ?>
+            <a class="chip <?= $isActive ? 'is-active' : '' ?>"
+               href="<?= e($filterUrl(['category' => (string) $category['slug']])) ?>"
+               <?= $isActive ? 'aria-current="page"' : '' ?>>
+                <span class="menu-category__icon" aria-hidden="true"><?= $categoryIcon((string) $category['name']) ?></span>
+                <?= e((string) $category['name']) ?>
+                <span class="chip__count"><?= e((string) $category['item_count']) ?></span>
+                <span class="menu-category__arrow" aria-hidden="true">&rsaquo;</span>
+            </a>
+        <?php endforeach; ?>
+    </nav>
+
+    <div class="menu-shop-layout">
+        <div class="menu-shop-main">
+            <?php if ($items === []): ?>
+                <section class="menu-empty" aria-labelledby="menu-empty-heading">
+                    <span class="menu-empty__icon" aria-hidden="true">&#127869;</span>
+                    <h2 id="menu-empty-heading">Nothing matches that yet</h2>
+                    <p class="muted">Try another search or category.</p>
+                    <a class="btn btn--primary" href="<?= e(url('menu')) ?>">Show all items</a>
+                </section>
             <?php else: ?>
-                Everything on the counter
-            <?php endif; ?>
-        </h2>
-        <span class="muted"><?= e((string) $resultCount) ?> item<?= $resultCount === 1 ? '' : 's' ?></span>
-    </div>
-
-    <?php if ($items === []): ?>
-        <section class="panel menu-empty" aria-labelledby="menu-empty-heading">
-            <span class="menu-empty__icon" aria-hidden="true">&#127869;</span>
-            <h2 id="menu-empty-heading">Nothing matches that yet</h2>
-            <p class="muted">
-                Try a different search term or category. If the counter looks empty,
-                the kitchen may still be publishing today&rsquo;s menu.
-            </p>
-            <a class="btn btn--primary" href="<?= e(url('menu')) ?>">Show the whole menu</a>
-        </section>
-    <?php else: ?>
-        <div class="menu-groups">
-            <?php foreach ($grouped as $groupName => $groupItems): ?>
-                <section class="menu-group" aria-labelledby="group-<?= e(md5((string) $groupName)) ?>">
-                    <div class="menu-group__head">
-                        <h2 id="group-<?= e(md5((string) $groupName)) ?>"><?= e((string) $groupName) ?></h2>
-                        <span class="muted"><?= e((string) count($groupItems)) ?> choice<?= count($groupItems) === 1 ? '' : 's' ?></span>
+                <div class="menu-results-head" id="popular-dishes">
+                    <div>
+                        <p class="panel__eyebrow">Fresh from the canteen</p>
+                        <h2><?= $filters['q'] !== '' ? 'Search results' : 'Popular dishes' ?></h2>
                     </div>
-
-                    <div class="menu-grid">
-                        <?php foreach ($groupItems as $item): ?>
+                    <span class="muted"><?= e((string) $resultCount) ?> item<?= $resultCount === 1 ? '' : 's' ?></span>
+                </div>
+                <div class="menu-grid menu-grid--shop">
+                    <?php foreach ($items as $item): ?>
                             <?php
                             [$badgeClass, $badgeText] = match ($item['stock_state']) {
                                 MenuItem::STOCK_AVAILABLE => [
-                                    'badge--success',
-                                    'Available · ' . $item['stock_remaining'] . ' left',
+                                    'shop-card__status--available',
+                                    'Available',
                                 ],
                                 MenuItem::STOCK_LOW => [
-                                    'badge--warning',
+                                    'shop-card__status--low',
                                     'Only ' . $item['stock_remaining'] . ' left',
                                 ],
-                                MenuItem::STOCK_OUT => ['badge--danger', 'Sold Out'],
-                                default => ['badge--neutral', 'Not available today'],
+                                MenuItem::STOCK_OUT => ['shop-card__status--out', 'Sold out'],
+                                default => ['shop-card__status--out', 'Not stocked'],
                             };
 
-                            $initials = mb_strtoupper(mb_substr((string) $item['name'], 0, 2));
+                            $foodIcon = $categoryIcon((string) ($item['category_name'] ?? $item['name']));
                             $imageUrl = media_url((string) ($item['image_path'] ?? ''));
                             ?>
-                            <article class="menu-card <?= $item['is_available'] ? '' : 'menu-card--unavailable' ?>">
-                                <div class="menu-card__media">
+                            <article class="shop-card <?= $item['is_available'] ? '' : 'shop-card--unavailable' ?>">
+                                <div class="shop-card__media">
                                     <?php if ($imageUrl !== null): ?>
                                         <img
                                             src="<?= e($imageUrl) ?>"
@@ -152,33 +175,18 @@ $resultCount = count($items);
                                             decoding="async"
                                         >
                                     <?php else: ?>
-                                        <span class="menu-card__placeholder" aria-hidden="true"><?= e($initials) ?></span>
+                                        <span class="shop-card__placeholder" aria-hidden="true"><?= $foodIcon ?></span>
                                     <?php endif; ?>
-                                    <?php if (!empty($item['category_name'])): ?>
-                                        <span class="menu-card__category"><?= e((string) $item['category_name']) ?></span>
-                                    <?php endif; ?>
+                                    <span class="shop-card__status <?= e($badgeClass) ?>"><?= e($badgeText) ?></span>
                                 </div>
 
-                                <div class="menu-card__body">
-                                    <div class="menu-card__top">
-                                        <h3><?= e((string) $item['name']) ?></h3>
-                                        <p class="menu-card__price"><?= e(money($item['price'])) ?></p>
-                                    </div>
-
-                                    <?php if (!empty($item['description'])): ?>
-                                        <p class="menu-card__description">
-                                            <?= nl2br(e((string) $item['description'])) ?>
-                                        </p>
-                                    <?php else: ?>
-                                        <p class="menu-card__description muted">Freshly prepared at the canteen counter.</p>
-                                    <?php endif; ?>
-
-                                    <div class="menu-card__footer">
-                                        <span class="badge <?= e($badgeClass) ?>"><?= e($badgeText) ?></span>
-
+                                <div class="shop-card__body">
+                                    <h3><?= e((string) $item['name']) ?></h3>
+                                    <div class="shop-card__footer">
+                                        <strong><?= e(money($item['price'])) ?></strong>
                                         <button
                                             type="button"
-                                            class="btn btn--primary btn--sm"
+                                            class="shop-card__add"
                                             data-cart-add
                                             data-item-id="<?= e((string) $item['id']) ?>"
                                             data-item-name="<?= e((string) $item['name']) ?>"
@@ -186,16 +194,70 @@ $resultCount = count($items);
                                             data-item-stock="<?= e((string) ($item['stock_remaining'] ?? 0)) ?>"
                                             data-item-category="<?= e((string) ($item['category_name'] ?? '')) ?>"
                                             <?= $item['is_available'] ? '' : 'disabled' ?>
+                                            aria-label="<?= e(($item['is_available'] ? 'Add ' : 'Unavailable: ') . (string) $item['name']) ?>"
                                         >
-                                            <?= $item['is_available'] ? 'Add to cart' : 'Sold Out' ?>
+                                            <?php if ($item['is_available']): ?>
+                                                <span aria-hidden="true">+</span>
+                                                <span class="sr-only">Add</span>
+                                            <?php else: ?>
+                                                <span class="shop-card__sold-out">Sold out</span>
+                                            <?php endif; ?>
                                         </button>
                                     </div>
                                 </div>
                             </article>
                         <?php endforeach; ?>
-                    </div>
-                </section>
-            <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
         </div>
-    <?php endif; ?>
+
+        <aside class="menu-cart-rail" data-menu-cart aria-label="Current order">
+            <div class="menu-cart-rail__head">
+                <div>
+                    <p class="panel__eyebrow">Your order</p>
+                    <h2>Invoice</h2>
+                </div>
+                <span class="menu-cart-rail__count" data-menu-cart-count>0</span>
+            </div>
+
+            <div class="menu-cart-rail__empty" data-menu-cart-empty>
+                <span aria-hidden="true">&#128722;</span>
+                <p>No items yet</p>
+            </div>
+            <ul class="menu-cart-rail__lines" data-menu-cart-lines></ul>
+
+            <template id="menu-cart-line-template">
+                <li class="menu-cart-line" data-menu-cart-id>
+                    <span class="menu-cart-line__avatar" data-menu-line-initials aria-hidden="true"></span>
+                    <div class="menu-cart-line__body">
+                        <strong data-menu-line-name></strong>
+                        <span data-menu-line-price></span>
+                    </div>
+                    <div class="menu-cart-line__qty">
+                        <button type="button" data-menu-line-decrease aria-label="Decrease quantity">&minus;</button>
+                        <span data-menu-line-qty></span>
+                        <button type="button" data-menu-line-increase aria-label="Increase quantity">+</button>
+                    </div>
+                </li>
+            </template>
+
+            <dl class="menu-cart-rail__totals">
+                <div>
+                    <dt>Items</dt>
+                    <dd data-menu-cart-quantity>0</dd>
+                </div>
+                <div class="menu-cart-rail__grand">
+                    <dt>Total</dt>
+                    <dd data-menu-cart-total><?= e(money(0)) ?></dd>
+                </div>
+            </dl>
+
+            <a class="menu-cart-rail__checkout" href="<?= e(url('cart')) ?>">
+                View cart &amp; checkout
+                <span aria-hidden="true">&rarr;</span>
+            </a>
+        </aside>
+    </div>
+
+    <script type="application/json" id="cart-config"><?= $menuCatalogueJson ?></script>
 </div>

@@ -92,7 +92,7 @@ if ($currentUser !== null) {
 
                 <div class="home-ticket__total">
                     <span>Total</span>
-                    <strong><?= e(money(1450)) ?></strong>
+                    <strong><?= e(money(67)) ?></strong>
                 </div>
 
                 <p class="home-ticket__foot">

@@ -58,7 +58,7 @@ $formatWhen = static function (mixed $value, string $format = 'g:i A'): string {
         </article>
 
         <article class="kpi-card kpi-card--accent">
-            <span class="kpi-card__icon" aria-hidden="true">&#8358;</span>
+            <span class="kpi-card__icon" aria-hidden="true">&#128176;</span>
             <p class="kpi-card__label">Today&rsquo;s Revenue</p>
             <p class="kpi-card__value"><?= e(money($todayRevenue)) ?></p>
             <p class="kpi-card__hint">Confirmed and paid orders</p>

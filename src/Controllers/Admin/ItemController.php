@@ -303,7 +303,7 @@ final class ItemController
         $description = Sanitizer::text($request->input('description', ''), 2001);
         $price = Sanitizer::text($request->input('price', ''), 20);
         $rawCategory = $request->input('category_id');
-        $displayOrder = Sanitizer::int($request->input('display_order', '0'), 0, 9999) ?? 0;
+        $displayOrder = Sanitizer::int($request->input('display_order', 0), 0, 9999) ?? 0;
         $isActive = Sanitizer::bool($request->input('is_active', false));
 
         $categoryId = ($rawCategory === null || $rawCategory === '' || $rawCategory === '0')

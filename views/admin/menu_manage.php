@@ -166,21 +166,6 @@ $keepFormOpen = $isEdit || $errors !== [];
                             <p class="form-error"><?= e($errorFor('price')) ?></p>
                         <?php endif; ?>
                     </div>
-
-                    <div class="form-field">
-                        <label for="item-order">Display order</label>
-                        <input
-                            class="input"
-                            id="item-order"
-                            name="display_order"
-                            type="number"
-                            min="0"
-                            max="9999"
-                            step="1"
-                            value="<?= e((string) $field('display_order', 0)) ?>"
-                        >
-                        <p class="form-hint">Lower numbers appear first within a category.</p>
-                    </div>
                 </div>
 
                 <div class="form-field <?= $errorFor('description') !== '' ? 'form-field--error' : '' ?>">
@@ -398,20 +383,6 @@ $keepFormOpen = $isEdit || $errors !== [];
                 </div>
 
                 <div class="admin-form-row">
-                    <div class="form-field">
-                        <label for="category-order">Order</label>
-                        <input
-                            class="input"
-                            id="category-order"
-                            name="display_order"
-                            type="number"
-                            min="0"
-                            max="9999"
-                            step="1"
-                            value="<?= e((string) ($categoryForm['display_order'] ?? 0)) ?>"
-                        >
-                    </div>
-
                     <label class="switch-field" for="category-active">
                         <input
                             id="category-active"

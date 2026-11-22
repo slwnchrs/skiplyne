@@ -156,7 +156,7 @@ final class CategoryController
     {
         $name = Sanitizer::text($request->input('name', ''), 81);
         $description = Sanitizer::text($request->input('description', ''), 256);
-        $displayOrder = Sanitizer::int($request->input('display_order', '0'), 0, 9999) ?? 0;
+        $displayOrder = Sanitizer::int($request->input('display_order', 0), 0, 9999) ?? 0;
         $isActive = Sanitizer::bool($request->input('is_active', false));
 
         $errors = [];

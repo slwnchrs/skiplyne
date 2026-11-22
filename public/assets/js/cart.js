@@ -599,6 +599,179 @@
     }
 
     /* ---------------------------------------------------------------------
+       Compact menu order rail
+       ------------------------------------------------------------------ */
+
+    function initMenuCartRail() {
+        var root = document.querySelector('[data-menu-cart]');
+
+        if (!root) {
+            return;
+        }
+
+        var linesNode = root.querySelector('[data-menu-cart-lines]');
+        var template = document.getElementById('menu-cart-line-template');
+        var emptyNode = root.querySelector('[data-menu-cart-empty]');
+
+        if (!linesNode || !template) {
+            return;
+        }
+
+        function commit(cart) {
+            writeCart(cart);
+        }
+
+        function render() {
+            var cart = readCart();
+            linesNode.textContent = '';
+            var changed = false;
+
+            var keys = Object.keys(cart.items).sort(function (left, right) {
+                var leftItem = catalog[left];
+                var rightItem = catalog[right];
+
+                return String(leftItem ? leftItem.name : '').localeCompare(String(rightItem ? rightItem.name : ''));
+            });
+
+            var quantity = 0;
+            var total = 0;
+            var rendered = 0;
+
+            keys.forEach(function (key) {
+                var entry = cart.items[key];
+                var item = catalog[key];
+
+                if (item && (!item.available || parseInt(item.stock, 10) <= 0)) {
+                    delete cart.items[key];
+                    changed = true;
+                    return;
+                }
+
+                var stock = item
+                    ? Math.max(1, parseInt(item.stock, 10) || 1)
+                    : MAX_LINE_QUANTITY;
+                var lineQuantity = Math.max(1, parseInt(entry.quantity, 10) || 1);
+
+                if (lineQuantity > stock) {
+                    lineQuantity = stock;
+                    changed = true;
+                }
+
+                entry.quantity = lineQuantity;
+                if (item) {
+                    entry.name = item.name;
+                    entry.price = parseFloat(item.price) || 0;
+                }
+
+                var lineName = item ? item.name : (entry.name || 'Menu item');
+                var linePrice = item
+                    ? (parseFloat(item.price) || 0)
+                    : (parseFloat(entry.price) || 0);
+                var lineTotal = linePrice * lineQuantity;
+                quantity += lineQuantity;
+                total += lineTotal;
+                rendered++;
+
+                var fragment = template.content.cloneNode(true);
+                var line = fragment.querySelector('[data-menu-cart-id]');
+
+                line.setAttribute('data-menu-cart-id', key);
+                fragment.querySelector('[data-menu-line-initials]').textContent = initials(lineName);
+                fragment.querySelector('[data-menu-line-name]').textContent = lineName;
+                fragment.querySelector('[data-menu-line-price]').textContent = formatMoney(lineTotal);
+                fragment.querySelector('[data-menu-line-qty]').textContent = String(lineQuantity);
+
+                var decrease = fragment.querySelector('[data-menu-line-decrease]');
+                var increase = fragment.querySelector('[data-menu-line-increase]');
+
+                decrease.disabled = lineQuantity <= 1;
+                increase.disabled = lineQuantity >= stock;
+
+                linesNode.appendChild(fragment);
+            });
+
+            if (rendered === 0) {
+                linesNode.hidden = true;
+                if (emptyNode) {
+                    emptyNode.hidden = false;
+                }
+            } else {
+                linesNode.hidden = false;
+                if (emptyNode) {
+                    emptyNode.hidden = true;
+                }
+            }
+
+            root.querySelectorAll('[data-menu-cart-count], [data-menu-cart-quantity]').forEach(function (node) {
+                node.textContent = String(quantity);
+            });
+            root.querySelectorAll('[data-menu-cart-total]').forEach(function (node) {
+                node.textContent = formatMoney(total);
+            });
+
+            if (changed) {
+                commit(cart);
+            }
+        }
+
+        linesNode.addEventListener('click', function (event) {
+            var button = event.target.closest('button');
+
+            if (!button) {
+                return;
+            }
+
+            var line = button.closest('[data-menu-cart-id]');
+
+            if (!line) {
+                return;
+            }
+
+            var cart = readCart();
+            var key = line.getAttribute('data-menu-cart-id');
+            var entry = cart.items[key];
+            var item = catalog[key];
+
+            if (!entry) {
+                return;
+            }
+
+            var itemName = item ? item.name : (entry.name || 'Menu item');
+            var stock = item
+                ? Math.max(1, parseInt(item.stock, 10) || 1)
+                : MAX_LINE_QUANTITY;
+
+            if (button.hasAttribute('data-menu-line-increase')) {
+                var next = entry.quantity + 1;
+
+                if (next > stock) {
+                    showToast('Only ' + stock + ' × “' + itemName + '” left today.', 'warning');
+                    return;
+                }
+
+                if (cartQuantity(cart) + 1 > CONFIG.maxItems) {
+                    showToast('You can order up to ' + CONFIG.maxItems + ' items at once.', 'warning');
+                    return;
+                }
+
+                entry.quantity = next;
+                commit(cart);
+            } else if (button.hasAttribute('data-menu-line-decrease')) {
+                if (entry.quantity <= 1) {
+                    delete cart.items[key];
+                } else {
+                    entry.quantity -= 1;
+                }
+
+                commit(cart);
+            }
+        });
+
+        document.addEventListener(CART_EVENT, render);
+        render();
+    }
+
+    /* ---------------------------------------------------------------------
        Boot
        ------------------------------------------------------------------ */
 
@@ -633,6 +806,7 @@
 
         updateBadges();
         initCartPage();
+        initMenuCartRail();
     }
 
     if (document.readyState === 'loading') {

@@ -106,6 +106,16 @@ $configJson = json_encode(
         <aside class="panel cart-summary" aria-labelledby="cart-summary-heading">
             <p class="panel__eyebrow">Step 2 of 2</p>
             <h2 id="cart-summary-heading">Pickup &amp; total</h2>
+            <div class="cart-summary__art">
+                <svg viewBox="0 0 220 86" role="img" aria-label="Lunch packed and ready for pickup">
+                    <rect x="69" y="12" width="82" height="58" rx="14" fill="#fed7aa"/>
+                    <path d="M92 13c0-13 36-13 36 0M87 31h46M87 44h30" fill="none" stroke="#c2410c" stroke-linecap="round" stroke-width="5"/>
+                    <circle cx="56" cy="61" r="13" fill="#d1fae5"/>
+                    <path d="m50 61 4 4 8-9" fill="none" stroke="#059669" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+                    <path d="m170 25 4-7m12 18 8-2m-31 34 7 6" stroke="#f97316" stroke-linecap="round" stroke-width="4"/>
+                </svg>
+                <p>Made with care, ready for your pickup time.</p>
+            </div>
 
             <dl class="cart-totals">
                 <div>
