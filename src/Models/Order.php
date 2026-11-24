@@ -548,12 +548,20 @@ final class Order
      * The conditional UPDATE (`WHERE status = :from`) acts as an optimistic
      * lock: two staff members tapping at the same time can only win once.
      *
+     * Customers pass their user id and an expected source status so a cancel
+     * can only touch their own order while it is still pending, even if staff
+     * are moving it at the same moment.
+     *
      * @return array<string, mixed>|null The updated order, or null if missing.
      *
      * @throws InvalidArgumentException when the target status or transition is invalid
      */
-    public function transition(int $orderId, string $targetStatus): ?array
-    {
+    public function transition(
+        int $orderId,
+        string $targetStatus,
+        ?int $userId = null,
+        ?string $expectedFrom = null
+    ): ?array {
         if ($orderId < 1) {
             return null;
         }
@@ -562,12 +570,19 @@ final class Order
             throw new InvalidArgumentException('That order status is not recognised.');
         }
 
-        return $this->transaction(function (PDO $pdo) use ($orderId, $targetStatus): ?array {
+        return $this->transaction(function (PDO $pdo) use ($orderId, $targetStatus, $userId, $expectedFrom): ?array {
             $sql = 'SELECT id, order_number, user_id, pickup_time, status, item_count, subtotal,
                            total_amount, notes, payment_method, placed_at, updated_at
                     FROM orders
-                    WHERE id = :id
-                    LIMIT 1';
+                    WHERE id = :id';
+            $parameters = ['id' => $orderId];
+
+            if ($userId !== null && $userId > 0) {
+                $sql .= ' AND user_id = :user_id';
+                $parameters['user_id'] = $userId;
+            }
+
+            $sql .= ' LIMIT 1';
 
             // Lock the row so the read/validate/update sequence is serialised.
             if ($this->driver($pdo) === 'mysql') {
@@ -575,7 +590,7 @@ final class Order
             }
 
             $select = $pdo->prepare($sql);
-            $select->execute(['id' => $orderId]);
+            $select->execute($parameters);
             $row = $select->fetch();
 
             if (!is_array($row)) {
@@ -583,6 +598,13 @@ final class Order
             }
 
             $from = (string) $row['status'];
+
+            if ($expectedFrom !== null && $from !== $expectedFrom) {
+                throw new InvalidArgumentException(
+                    'Order ' . $row['order_number'] . ' is '
+                    . mb_strtolower(self::statusLabel($from)) . ' now and can no longer be cancelled.'
+                );
+            }
 
             if ($from === $targetStatus) {
                 $order = $this->hydrateOrder($row);
@@ -601,20 +623,26 @@ final class Order
             }
 
             // The actual pickup time is stamped at handover, never at checkout.
-            $update = $pdo->prepare(
-                'UPDATE orders
-                 SET status = :status,
-                     pickup_time = CASE WHEN :target = :completed THEN CURRENT_TIMESTAMP ELSE pickup_time END,
-                     updated_at = CURRENT_TIMESTAMP
-                 WHERE id = :id AND status = :current_status'
-            );
-            $update->execute([
+            $updateSql = 'UPDATE orders
+                          SET status = :status,
+                              pickup_time = CASE WHEN :target = :completed THEN CURRENT_TIMESTAMP ELSE pickup_time END,
+                              updated_at = CURRENT_TIMESTAMP
+                          WHERE id = :id AND status = :current_status';
+            $updateParameters = [
                 'status' => $targetStatus,
                 'target' => $targetStatus,
                 'completed' => self::STATUS_COMPLETED,
                 'id' => $orderId,
                 'current_status' => $from,
-            ]);
+            ];
+
+            if ($userId !== null && $userId > 0) {
+                $updateSql .= ' AND user_id = :user_id';
+                $updateParameters['user_id'] = $userId;
+            }
+
+            $update = $pdo->prepare($updateSql);
+            $update->execute($updateParameters);
 
             if ($update->rowCount() !== 1) {
                 throw new InvalidArgumentException(
@@ -626,7 +654,9 @@ final class Order
                 $this->releaseStock($pdo, $row);
             }
 
-            $order = $this->find($orderId, $pdo)
+            $order = ($userId !== null && $userId > 0
+                ? $this->findForUser($orderId, $userId, $pdo)
+                : $this->find($orderId, $pdo))
                 ?? throw new RuntimeException('The updated order could not be reloaded.');
 
             $order['previous_status'] = $from;
@@ -634,6 +664,21 @@ final class Order
 
             return $order;
         });
+    }
+
+    /**
+     * Cancel an order placed by this customer while it is still pending.
+     *
+     * Ownership and the pending state are checked inside the same locked
+     * transaction that returns the reserved stock.
+     *
+     * @return array<string, mixed>|null Null when the order is not the caller's.
+     *
+     * @throws InvalidArgumentException when the order has already moved on
+     */
+    public function cancelForUser(int $orderId, int $userId): ?array
+    {
+        return $this->transition($orderId, self::STATUS_CANCELLED, $userId, self::STATUS_PENDING);
     }
 
     /**

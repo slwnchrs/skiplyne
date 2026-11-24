@@ -2,13 +2,13 @@
 /**
  * Signed-in user's notification inbox.
  *
- * Updates remain here until the signed-in account marks them read.
+ * The controller loads these updates and then clears them: by the time this
+ * page is shown the owner has viewed them, so the list is displayed once only.
  *
  * @var list<array<string, mixed>> $notifications
  */
 
 use App\Helpers\Auth;
-use App\Helpers\Sanitizer;
 
 $formatWhen = static function (mixed $value): string {
     if (!is_string($value) || trim($value) === '') {
@@ -32,7 +32,7 @@ $typeMeta = [
             <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> Your inbox</p>
             <h1>Notifications</h1>
             <p class="page-head__lede">
-                Every update for this account remains visible until you mark it read.
+                Opening this page marks your updates as viewed and clears them from the bell.
             </p>
         </div>
     </header>
@@ -44,12 +44,6 @@ $typeMeta = [
                 <h2 id="notifications-heading">All updates</h2>
             </div>
             <div class="panel__head-actions">
-                <?php if ($notifications !== []): ?>
-                    <form method="post" action="<?= e(url('notifications/read')) ?>">
-                        <?= Sanitizer::csrfField() ?>
-                        <button type="submit" class="btn btn--ghost btn--sm">Mark all read</button>
-                    </form>
-                <?php endif; ?>
                 <span class="badge badge--neutral">
                     <?= e((string) count($notifications)) ?> update<?= count($notifications) === 1 ? '' : 's' ?>
                 </span>
@@ -62,13 +56,16 @@ $typeMeta = [
                 <a class="btn btn--primary btn--sm" href="<?= e(url(Auth::homePath(Auth::role()))) ?>">Back to your dashboard</a>
             </div>
         <?php else: ?>
+            <div class="alert alert--info" role="status">
+                These updates were marked as viewed when you opened this page and have been cleared.
+            </div>
             <ul class="notification-list">
                 <?php foreach ($notifications as $notification): ?>
                     <?php
                     $type = (string) ($notification['type'] ?? 'update');
                     $meta = $typeMeta[$type] ?? $typeMeta['update'];
                     ?>
-                    <li class="notification-item notification-item--<?= e($type) ?><?= !empty($notification['is_read']) ? ' is-read' : '' ?>">
+                    <li class="notification-item notification-item--<?= e($type) ?>">
                         <span class="notification-item__icon" aria-hidden="true"><?= $meta['icon'] ?></span>
                         <div class="notification-item__body">
                             <p class="notification-item__title"><?= e((string) $notification['title']) ?></p>
@@ -78,12 +75,6 @@ $typeMeta = [
                             <p class="notification-item__time"><?= e($formatWhen($notification['created_at'] ?? null)) ?></p>
                         </div>
                         <span class="badge <?= e($meta['badge']) ?>"><?= e($meta['label']) ?></span>
-                        <?php if (empty($notification['is_read'])): ?>
-                            <form method="post" action="<?= e(url('notifications/' . $notification['id'] . '/read')) ?>">
-                                <?= Sanitizer::csrfField() ?>
-                                <button type="submit" class="btn btn--ghost btn--sm">Mark read</button>
-                            </form>
-                        <?php endif; ?>
                     </li>
                 <?php endforeach; ?>
             </ul>

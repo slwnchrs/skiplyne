@@ -187,6 +187,53 @@ final class OrderController
     }
 
     /**
+     * Cancel one of the signed-in customer's orders while it is still pending.
+     *
+     * The model only allows the owner to cancel a pending order and returns
+     * its reserved stock in the same transaction. Once the kitchen has started
+     * the order, the customer is asked to contact the counter instead.
+     */
+    public function cancel(Request $request): Response
+    {
+        $this->verifyCsrf($request);
+
+        $orderId = Sanitizer::int($request->route('id'), 1);
+
+        if ($orderId === null) {
+            throw HttpException::notFound('That order could not be found.');
+        }
+
+        try {
+            $order = $this->orders->cancelForUser($orderId, (int) Auth::id());
+        } catch (InvalidArgumentException $exception) {
+            Flash::error($exception->getMessage());
+
+            return Response::redirect('/orders/' . $orderId);
+        } catch (Throwable $exception) {
+            Logger::exception($exception, 'Order cancellation failed');
+            Flash::error('We could not cancel your order right now. Please try again.');
+
+            return Response::redirect('/orders/' . $orderId);
+        }
+
+        if ($order === null) {
+            throw HttpException::notFound('That order could not be found.');
+        }
+
+        // The ticket disappears from the kitchen board; tell the team why.
+        $this->notifications->pushToRoles(
+            [User::ROLE_STAFF, User::ROLE_ADMIN],
+            'Order ' . $order['order_number'] . ' cancelled',
+            (string) (Auth::name() ?? 'A customer') . ' cancelled this order. Reserved stock was returned.',
+            Notification::TYPE_STAFF
+        );
+
+        Flash::success('Order ' . $order['order_number'] . ' was cancelled and its stock returned.');
+
+        return Response::redirect('/orders/' . $order['id']);
+    }
+
+    /**
      * Lightweight JSON status snapshot for the customer's live receipt.
      *
      * Polled every few seconds by order_polling.js. The order id is scoped to

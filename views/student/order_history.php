@@ -7,6 +7,7 @@
  * @var string $accountName
  */
 
+use App\Helpers\Sanitizer;
 use App\Models\Order;
 
 $formatWhen = static function (mixed $value, string $format = 'j M Y, g:i A'): string {
@@ -103,9 +104,21 @@ $formatWhen = static function (mixed $value, string $format = 'j M Y, g:i A'): s
                                     </span>
                                 </td>
                                 <td class="history-table__action">
-                                    <a class="btn btn--ghost btn--sm" href="<?= e(url('orders/' . $order['id'])) ?>">
-                                        View receipt
-                                    </a>
+                                    <div class="table-actions">
+                                        <a class="btn btn--ghost btn--sm" href="<?= e(url('orders/' . $order['id'])) ?>">
+                                            View receipt
+                                        </a>
+                                        <?php if ($order['status'] === Order::STATUS_PENDING): ?>
+                                            <form
+                                                method="post"
+                                                action="<?= e(url('orders/' . $order['id'] . '/cancel')) ?>"
+                                                onsubmit="return confirm('Cancel this order? Reserved stock will be returned.');"
+                                            >
+                                                <?= Sanitizer::csrfField() ?>
+                                                <button class="btn btn--danger btn--sm" type="submit">Cancel</button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

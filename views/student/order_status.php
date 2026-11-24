@@ -7,6 +7,7 @@
  * @var string               $accountName
  */
 
+use App\Helpers\Sanitizer;
 use App\Models\Order;
 
 $formatWhen = static function (mixed $value, string $format = 'l j M Y, g:i A'): string {
@@ -74,6 +75,16 @@ $items = is_array($order['items'] ?? null) ? $order['items'] : [];
                 <?= e((string) $order['status_label']) ?>
             </span>
             <a class="btn btn--ghost btn--sm" href="<?= e(url('orders')) ?>">All orders</a>
+            <?php if ($status === Order::STATUS_PENDING): ?>
+                <form
+                    method="post"
+                    action="<?= e(url('orders/' . $order['id'] . '/cancel')) ?>"
+                    onsubmit="return confirm('Cancel this order? Reserved stock will be returned and the kitchen will not prepare it.');"
+                >
+                    <?= Sanitizer::csrfField() ?>
+                    <button class="btn btn--danger btn--sm" type="submit">Cancel order</button>
+                </form>
+            <?php endif; ?>
         </div>
     </header>
 

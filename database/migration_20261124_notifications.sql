@@ -28,6 +28,6 @@ CREATE TABLE IF NOT EXISTS notifications (
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-ALTER TABLE notifications
-    ADD COLUMN is_read TINYINT(1) NOT NULL DEFAULT 0 AFTER message,
-    ADD INDEX idx_notifications_user_read (user_id, is_read, created_at);
+-- is_read is a legacy column kept for compatibility with older installs.
+-- Viewed notifications are deleted, so no read/unread migration is required:
+-- databases that already have the table (with or without is_read) both work.

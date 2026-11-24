@@ -103,7 +103,7 @@ $isKitchenQueue = $pageClass === 'page-kitchen';
                             <?php if ($notifications !== []): ?>
                                 <form method="post" action="<?= e(url('notifications/read')) ?>">
                                     <?= Sanitizer::csrfField() ?>
-                                    <button type="submit" class="btn btn--ghost btn--sm" <?= $notificationCount === 0 ? 'disabled' : '' ?>>Mark all read</button>
+                                    <button type="submit" class="btn btn--ghost btn--sm" <?= $notificationCount === 0 ? 'disabled' : '' ?>>Mark all as viewed</button>
                                 </form>
                             <?php endif; ?>
                         </div>
@@ -112,21 +112,17 @@ $isKitchenQueue = $pageClass === 'page-kitchen';
                         <?php else: ?>
                             <div class="notification-dropdown__list">
                                 <?php foreach ($notifications as $notification): ?>
-                                    <article class="notification-dropdown__item<?= !empty($notification['is_read']) ? ' is-read' : '' ?>">
+                                    <article class="notification-dropdown__item">
                                         <div>
                                             <strong><?= e((string) $notification['title']) ?></strong>
                                             <?php if ((string) ($notification['message'] ?? '') !== ''): ?>
                                                 <p><?= e((string) $notification['message']) ?></p>
                                             <?php endif; ?>
                                         </div>
-                                        <?php if (empty($notification['is_read'])): ?>
-                                            <form method="post" action="<?= e(url('notifications/' . $notification['id'] . '/read')) ?>">
-                                                <?= Sanitizer::csrfField() ?>
-                                                <button type="submit" class="notification-read-button">Mark read</button>
-                                            </form>
-                                        <?php else: ?>
-                                            <span class="notification-read-label">Read</span>
-                                        <?php endif; ?>
+                                        <form method="post" action="<?= e(url('notifications/' . $notification['id'] . '/read')) ?>">
+                                            <?= Sanitizer::csrfField() ?>
+                                            <button type="submit" class="notification-read-button">Mark as viewed</button>
+                                        </form>
                                     </article>
                                 <?php endforeach; ?>
                             </div>

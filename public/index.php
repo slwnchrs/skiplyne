@@ -273,8 +273,8 @@ $router->get('/account', [AuthController::class, 'account'], [
 $router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::class]);
 
 /*
- | Notification inbox — every signed-in role has one. Reading the page clears
- | it, so the bell badge in the header goes back to zero.
+ | Notification inbox — every signed-in role has one. Opening the page (or
+ | dismissing an item from the bell) clears it, so the badge returns to zero.
  */
 $router->get('/notifications', [NotificationController::class, 'index'], [AuthMiddleware::class]);
 $router->post('/notifications/read', [NotificationController::class, 'markAllRead'], [AuthMiddleware::class]);
@@ -315,6 +315,7 @@ $router->post('/orders', [OrderController::class, 'store'], $orderMiddleware);
 $router->get('/orders', [OrderController::class, 'index'], $orderMiddleware);
 $router->get('/orders/{id}', [OrderController::class, 'show'], $orderMiddleware);
 $router->get('/orders/{id}/status', [OrderController::class, 'status'], $orderMiddleware);
+$router->post('/orders/{id}/cancel', [OrderController::class, 'cancel'], $orderMiddleware);
 
 $adminMiddleware = [
     AuthMiddleware::class,

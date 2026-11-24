@@ -14,7 +14,9 @@ use App\Models\Notification;
 /**
  * Notification inbox.
  *
- * Notifications remain in the account inbox until explicitly marked read.
+ * Opening the inbox means the owner has viewed its updates, so they are
+ * cleared then. Individual notifications can also be dismissed from the
+ * header bell; both actions delete only the signed-in account's rows.
  */
 final class NotificationController
 {
@@ -25,11 +27,17 @@ final class NotificationController
         $this->notifications = $notifications ?? new Notification();
     }
 
-    /** List this account's updates without deleting them. */
+    /**
+     * Show this account's updates once, then clear them.
+     *
+     * The list is loaded before the delete so the owner still sees what was
+     * waiting; shared layout renders afterwards with an empty bell badge.
+     */
     public function index(Request $request): Response
     {
         $userId = (int) Auth::id();
         $notifications = $this->notifications->forUser($userId);
+        $this->notifications->clearForUser($userId);
 
         return View::page('auth.notifications', [
             'notifications' => $notifications,
@@ -39,23 +47,23 @@ final class NotificationController
         ]);
     }
 
-    /** Mark every notification in the signed-in account as read. */
+    /** Mark every notification in the signed-in account as viewed (remove). */
     public function markAllRead(Request $request): Response
     {
         $this->verifyCsrf($request);
-        $this->notifications->markAllReadForUser((int) Auth::id());
+        $this->notifications->clearForUser((int) Auth::id());
 
         return Response::redirect($request->header('Referer') ?: '/');
     }
 
-    /** Mark one notification as read for the signed-in account only. */
+    /** Mark one notification as viewed (remove) for this account only. */
     public function markRead(Request $request): Response
     {
         $this->verifyCsrf($request);
         $id = Sanitizer::int($request->route('id'), 1);
 
         if ($id !== null) {
-            $this->notifications->markReadForUser($id, (int) Auth::id());
+            $this->notifications->deleteForUser($id, (int) Auth::id());
         }
 
         return Response::redirect($request->header('Referer') ?: '/');

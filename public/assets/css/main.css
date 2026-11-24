@@ -2996,9 +2996,9 @@ textarea.input {
     padding-top: 0.9rem;
 }
 
-.admin-drawer:not([open]) .admin-drawer__body {
-    display: none;
-}
+/* The create panel is a <section> toggled with the `hidden` attribute (see
+   admin/menu_manage.php and ui.js), not a <details> element. Its body must
+   stay visible whenever the panel itself is visible. */
 
 .admin-availability {
     display: flex;
