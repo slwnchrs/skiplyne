@@ -11,7 +11,9 @@ use App\Helpers\Request;
 use App\Helpers\Response;
 use App\Helpers\Sanitizer;
 use App\Helpers\View;
+use App\Models\Notification;
 use App\Models\Order;
+use App\Models\ServiceShift;
 use InvalidArgumentException;
 use Throwable;
 
@@ -26,18 +28,27 @@ use Throwable;
 final class StaffController
 {
     private Order $orders;
+    private ServiceShift $shifts;
+    private Notification $notifications;
 
-    public function __construct(?Order $orders = null)
+    public function __construct(?Order $orders = null, ?ServiceShift $shifts = null, ?Notification $notifications = null)
     {
         $this->orders = $orders ?? new Order();
+        $this->shifts = $shifts ?? new ServiceShift();
+        $this->notifications = $notifications ?? new Notification();
     }
 
     /** Render the live kitchen queue. */
     public function index(Request $request): Response
     {
+        $today = date('Y-m-d');
+        $shift = $this->shifts->forDate($today);
+
         return View::page('staff.kitchen_queue', [
             'orders' => $this->orders->queue(),
             'summary' => $this->orders->queueSummary(),
+            'shift' => $shift,
+            'shiftActive' => ServiceShift::isActive($shift),
             'lastUpdated' => date('H:i:s'),
             'refreshMs' => 10000,
         ], [
@@ -46,6 +57,43 @@ final class StaffController
             'styles' => ['kitchen.css'],
             'scripts' => ['kitchen.js'],
         ]);
+    }
+
+    /**
+     * Clock in. Staff (and admins working the pass) must start a shift before
+     * any ticket can be processed; the board prompts for it on arrival.
+     */
+    public function startShift(Request $request): Response
+    {
+        $this->verifyCsrf($request);
+
+        try {
+            $this->shifts->start(date('Y-m-d'));
+            Flash::success('Shift started. You can now process kitchen orders.');
+        } catch (Throwable $exception) {
+            Logger::exception($exception, 'Shift start failed');
+            Flash::error('The shift could not be started. Please try again.');
+        }
+
+        return Response::redirect('/staff/queue');
+    }
+
+    /** Clock out and close today's shift. */
+    public function endShift(Request $request): Response
+    {
+        $this->verifyCsrf($request);
+
+        try {
+            $this->shifts->end(date('Y-m-d'));
+            Flash::success('Shift ended. Thanks for the service today.');
+        } catch (InvalidArgumentException $exception) {
+            Flash::error($exception->getMessage());
+        } catch (Throwable $exception) {
+            Logger::exception($exception, 'Shift end failed');
+            Flash::error('The shift could not be ended. Please try again.');
+        }
+
+        return Response::redirect('/staff/queue');
     }
 
     /**
@@ -82,10 +130,12 @@ final class StaffController
     {
         $orders = $this->orders->queue();
         $summary = $this->orders->queueSummary();
+        $shift = $this->shifts->forDate(date('Y-m-d'));
 
         return Response::json([
             'orders' => $orders,
             'summary' => $summary,
+            'shift_active' => ServiceShift::isActive($shift),
             'count' => count($orders),
             'html' => View::render('staff._queue_cards', ['orders' => $orders]),
             'server_time' => date('c'),
@@ -112,6 +162,12 @@ final class StaffController
             return $this->errorResponse($request, 419, 'Your session expired before the update was submitted. Please try again.');
         }
 
+        // Server-side gate: even a forged POST cannot move a ticket until the
+        // user has clocked in for today's service.
+        if (!ServiceShift::isActive($this->shifts->forDate(date('Y-m-d')))) {
+            return $this->errorResponse($request, 409, 'Start your shift before processing kitchen orders.');
+        }
+
         $targetStatus = Sanitizer::text($request->input('status', ''), 32);
 
         if ($targetStatus === '') {
@@ -133,6 +189,7 @@ final class StaffController
         }
 
         $message = $this->successMessage($order);
+        $this->notifyCustomer($order);
 
         if ($request->wantsJson()) {
             return Response::json([
@@ -180,5 +237,38 @@ final class StaffController
             Order::STATUS_CANCELLED => 'Order ' . $number . ' was cancelled and its stock was returned.',
             default => 'Order ' . $number . ' was updated.',
         };
+    }
+
+    /**
+     * Tell the customer what just happened to their order. The notification
+     * model swallows write failures so a full inbox never blocks the kitchen.
+     *
+     * @param array<string, mixed> $order
+     */
+    private function notifyCustomer(array $order): void
+    {
+        $customerId = (int) ($order['user_id'] ?? 0);
+        $number = (string) ($order['order_number'] ?? 'order');
+
+        $this->notifications->push(
+            $customerId,
+            'Order ' . $number . ' update',
+            match ((string) ($order['status'] ?? '')) {
+                Order::STATUS_PREPARING => 'Your order is being prepared in the kitchen.',
+                Order::STATUS_READY => 'Your order is ready for pickup at the counter.',
+                Order::STATUS_COMPLETED => 'Your order was handed over. Thank you!',
+                Order::STATUS_CANCELLED => 'Your order was cancelled and its stock was returned.',
+                default => 'Your order status changed.',
+            },
+            Notification::TYPE_ORDER
+        );
+    }
+
+    /** Enforce the per-session CSRF token for shift changes. */
+    private function verifyCsrf(Request $request): void
+    {
+        if (!Sanitizer::verifyRequest($request)) {
+            throw new HttpException(419, 'Your session expired before the form was submitted. Please try again.');
+        }
     }
 }

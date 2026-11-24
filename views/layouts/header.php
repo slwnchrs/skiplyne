@@ -11,12 +11,24 @@
 use App\Helpers\Auth;
 use App\Helpers\Flash;
 use App\Helpers\Sanitizer;
+use App\Models\Notification;
 use App\Models\User;
 
 $title = $title ?? (string) config('app.name', 'SkipLyne');
 $pageClass = $pageClass ?? '';
 $pageStyles = $pageStyles ?? [];
 $currentUser = Auth::user();
+$notificationCount = 0;
+
+if ($currentUser !== null) {
+    try {
+        $notificationCount = (new Notification())->countForUser((int) $currentUser['id']);
+    } catch (Throwable) {
+        // A missing inbox table must never break page rendering.
+        $notificationCount = 0;
+    }
+}
+
 $flashes = array_values(Flash::drain());
 $isCustomer = Auth::canOrder();
 $isAdminDashboard = $pageClass === 'page-admin' && $title === 'Dashboard';
@@ -71,6 +83,17 @@ $isKitchenQueue = $pageClass === 'page-kitchen';
                 <?php if (!Auth::isAdmin() && !$isCustomer): ?>
                     <a class="site-nav__link" href="<?= e(url('account')) ?>">Account</a>
                 <?php endif; ?>
+
+                <a
+                    class="site-nav__link site-nav__notifications<?= $title === 'Notifications' ? ' is-active' : '' ?>"
+                    href="<?= e(url('notifications')) ?>"
+                    aria-label="Notifications<?= $notificationCount > 0 ? ' (' . $notificationCount . ' new)' : '' ?>"
+                >
+                    <span aria-hidden="true">&#128276;</span>
+                    <span class="notification-badge" <?= $notificationCount > 0 ? '' : 'hidden' ?>>
+                        <?= e((string) min($notificationCount, 99)) ?><?= $notificationCount > 99 ? '+' : '' ?>
+                    </span>
+                </a>
 
                 <form method="post" action="<?= e(url('logout')) ?>" class="site-nav__logout">
                     <?= Sanitizer::csrfField() ?>

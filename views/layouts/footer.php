@@ -18,6 +18,24 @@ $pageScripts = $pageScripts ?? [];
     </div>
 </footer>
 
+<div class="confirm-dialog" data-confirm-dialog hidden>
+    <div class="confirm-dialog__backdrop" data-confirm-backdrop></div>
+    <div
+        class="confirm-dialog__card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-dialog-title"
+    >
+        <span class="confirm-dialog__icon" data-confirm-icon aria-hidden="true"></span>
+        <h2 class="confirm-dialog__title" id="confirm-dialog-title" data-confirm-title></h2>
+        <p class="confirm-dialog__message" data-confirm-message></p>
+        <div class="confirm-dialog__actions">
+            <button type="button" class="btn btn--ghost" data-confirm-cancel>Cancel</button>
+            <button type="button" class="btn btn--danger" data-confirm-confirm>Confirm</button>
+        </div>
+    </div>
+</div>
+
 <?php if (Auth::canOrder()): ?>
     <?php
     $cartGlobalConfig = json_encode([

@@ -11,6 +11,7 @@
  */
 
 use App\Helpers\Sanitizer;
+use App\Models\Order;
 
 $stats = $stats ?? [];
 $recentOrders = $recentOrders ?? ($orders ?? []);
@@ -173,7 +174,12 @@ $qrUrl = $qrImage !== null && $qrImage !== '' ? media_url($qrImage) : null;
             </form>
 
             <?php if ($qrUrl !== null): ?>
-                <form method="post" action="<?= e(url('admin/qr/remove')) ?>" class="admin-qr-remove">
+                <form
+                    method="post"
+                    action="<?= e(url('admin/qr/remove')) ?>"
+                    class="admin-qr-remove"
+                    onsubmit="return confirm('Remove the cashless payment QR? Customers will no longer see it at checkout.');"
+                >
                     <?= Sanitizer::csrfField() ?>
                     <button class="btn btn--ghost btn--sm btn--block" type="submit">Remove QR</button>
                 </form>
@@ -210,7 +216,14 @@ $qrUrl = $qrImage !== null && $qrImage !== '' ? media_url($qrImage) : null;
                     <tbody>
                         <?php foreach ($recentOrders as $order): ?>
                             <tr>
-                                <td><strong class="history-table__number"><?= e((string) ($order['order_number'] ?? '—')) ?></strong></td>
+                                <td>
+                                    <strong class="history-table__number"><?= e((string) ($order['order_number'] ?? '—')) ?></strong>
+                                    <?php if (($order['status'] ?? '') === Order::STATUS_COMPLETED): ?>
+                                        <a class="btn btn--ghost btn--sm" href="<?= e(url('staff/orders/' . $order['id'] . '/invoice')) ?>">
+                                            Invoice
+                                        </a>
+                                    <?php endif; ?>
+                                </td>
                                 <td><?= e((string) ($order['customer_name'] ?? $order['full_name'] ?? '—')) ?></td>
                                 <td><?= empty($order['pickup_time']) ? '—' : e($formatWhen($order['pickup_time'])) ?></td>
                                 <td><?= e((string) ($order['item_count'] ?? 0)) ?> items</td>

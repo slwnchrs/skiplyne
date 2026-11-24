@@ -25,6 +25,18 @@ final class ServiceShift
         $this->pdo = $pdo;
     }
 
+    /**
+     * Whether a shift is currently open for service.
+     *
+     * @param array<string, mixed>|null $shift
+     */
+    public static function isActive(?array $shift): bool
+    {
+        return is_array($shift)
+            && !empty($shift['started_at'])
+            && empty($shift['ended_at']);
+    }
+
     /** The shift record for a date, or null when nothing was recorded. */
     public function forDate(string $date): ?array
     {
@@ -64,6 +76,62 @@ final class ServiceShift
             'date' => $date,
             'started_at' => $start,
             'ended_at' => $end,
+        ]);
+
+        return $this->forDate($date) ?? [];
+    }
+
+    /**
+     * Clock in: open today's shift at the current time, or reopen a finished
+     * one. An already-open shift is left untouched so a second staff member
+     * tapping "Start shift" does not reset the recorded start.
+     */
+    public function start(string $date): array
+    {
+        $date = self::normaliseDate($date);
+        $existing = $this->forDate($date);
+
+        if (self::isActive($existing)) {
+            return $existing;
+        }
+
+        $statement = $this->db()->prepare(
+            'INSERT INTO service_shifts (shift_date, started_at, ended_at)
+             VALUES (:date, :started_at, NULL)
+             ON DUPLICATE KEY UPDATE started_at = VALUES(started_at), ended_at = NULL'
+        );
+        $statement->execute([
+            'date' => $date,
+            'started_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return $this->forDate($date) ?? [];
+    }
+
+    /**
+     * Clock out: stamp the end of an open shift.
+     *
+     * @throws InvalidArgumentException when no shift has been started yet
+     */
+    public function end(string $date): array
+    {
+        $date = self::normaliseDate($date);
+        $existing = $this->forDate($date);
+
+        if ($existing === null || empty($existing['started_at'])) {
+            throw new InvalidArgumentException('Start your shift before ending it.');
+        }
+
+        if (!empty($existing['ended_at'])) {
+            return $existing;
+        }
+
+        $statement = $this->db()->prepare(
+            'UPDATE service_shifts SET ended_at = :ended_at WHERE shift_date = :date'
+        );
+        $statement->execute([
+            'ended_at' => date('Y-m-d H:i:s'),
+            'date' => $date,
         ]);
 
         return $this->forDate($date) ?? [];

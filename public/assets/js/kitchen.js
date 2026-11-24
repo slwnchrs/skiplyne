@@ -19,6 +19,8 @@
     var liveText = root.querySelector('[data-queue-live-text]');
     var updatedBox = root.querySelector('[data-queue-updated]');
     var filterEmpty = root.querySelector('[data-queue-filter-empty]');
+    var detailsToggle = root.querySelector('[data-queue-details-toggle]');
+    var shiftGate = document.querySelector('[data-shift-gate]');
     var csrfMeta = document.querySelector('meta[name="csrf-token"]');
 
     if (!board) {
@@ -36,7 +38,8 @@
         timer: null,
         inFlight: false,
         busy: false,
-        alertTimer: null
+        alertTimer: null,
+        expanded: new Set()
     };
 
     /* ---------------------------------------------------------------------
@@ -138,6 +141,37 @@
         });
     }
 
+    /* Order details: collapsed by default, expandable per card or all at once.
+       State is kept in JS so a polling refresh does not collapse open tickets. */
+    function applyOrderDetails() {
+        board.querySelectorAll('[data-order-details]').forEach(function (details) {
+            var id = details.getAttribute('data-order-id') || '';
+            details.open = state.expanded.has(id);
+        });
+
+        updateDetailsToggle();
+    }
+
+    function updateDetailsToggle() {
+        if (!detailsToggle) {
+            return;
+        }
+
+        var details = board.querySelectorAll('[data-order-details]');
+        var allOpen = details.length > 0 && Array.prototype.every.call(details, function (item) {
+            return item.open;
+        });
+
+        detailsToggle.textContent = allOpen ? 'Hide full orders' : 'Show full orders';
+        detailsToggle.setAttribute('aria-pressed', allOpen ? 'true' : 'false');
+    }
+
+    function disableActions() {
+        board.querySelectorAll('[data-order-action]').forEach(function (button) {
+            button.disabled = true;
+        });
+    }
+
     /* ---------------------------------------------------------------------
        Queue refresh
        ------------------------------------------------------------------ */
@@ -215,6 +249,12 @@
                 setUpdated(payload.server_label || '');
                 setLive(false, 'Live updates on');
                 applyFilter();
+                applyOrderDetails();
+
+                if (payload.shift_active === false) {
+                    disableActions();
+                    showAlert('Start your shift before processing kitchen orders.', 'error');
+                }
             })
             .catch(function (error) {
                 if (error && error.name === 'AbortError') {
@@ -346,6 +386,47 @@
         }
     });
 
+    /* toggle events do not bubble, so listen in the capture phase. */
+    board.addEventListener('toggle', function (event) {
+        var details = event.target;
+
+        if (!details.matches || !details.matches('[data-order-details]')) {
+            return;
+        }
+
+        var id = details.getAttribute('data-order-id') || '';
+
+        if (details.open) {
+            state.expanded.add(id);
+        } else {
+            state.expanded.delete(id);
+        }
+
+        updateDetailsToggle();
+    }, true);
+
+    if (detailsToggle) {
+        detailsToggle.addEventListener('click', function () {
+            var details = board.querySelectorAll('[data-order-details]');
+            var allOpen = details.length > 0 && Array.prototype.every.call(details, function (item) {
+                return item.open;
+            });
+
+            details.forEach(function (item) {
+                var id = item.getAttribute('data-order-id') || '';
+                item.open = !allOpen;
+
+                if (item.open) {
+                    state.expanded.add(id);
+                } else {
+                    state.expanded.delete(id);
+                }
+            });
+
+            updateDetailsToggle();
+        });
+    }
+
     root.querySelectorAll('[data-queue-filter]').forEach(function (button) {
         button.addEventListener('click', function () {
             state.filter = button.getAttribute('data-queue-filter') || 'all';
@@ -372,5 +453,13 @@
        ------------------------------------------------------------------ */
 
     applyFilter();
-    schedule();
+    applyOrderDetails();
+
+    /* No clock-in yet: keep the board readable but block all ticket actions. */
+    if (shiftGate || root.getAttribute('data-shift-active') === '0') {
+        disableActions();
+        setLive(true, 'Start your shift to process orders');
+    } else {
+        schedule();
+    }
 })();

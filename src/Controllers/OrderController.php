@@ -13,7 +13,9 @@ use App\Helpers\Response;
 use App\Helpers\Sanitizer;
 use App\Helpers\View;
 use App\Models\MenuItem;
+use App\Models\Notification;
 use App\Models\Order;
+use App\Models\User;
 use InvalidArgumentException;
 use Throwable;
 
@@ -29,11 +31,13 @@ final class OrderController
 {
     private Order $orders;
     private MenuItem $items;
+    private Notification $notifications;
 
-    public function __construct(?Order $orders = null, ?MenuItem $items = null)
+    public function __construct(?Order $orders = null, ?MenuItem $items = null, ?Notification $notifications = null)
     {
         $this->orders = $orders ?? new Order();
         $this->items = $items ?? new MenuItem();
+        $this->notifications = $notifications ?? new Notification();
     }
 
     /**
@@ -109,6 +113,15 @@ final class OrderController
 
             return Response::redirect('/cart');
         }
+
+        // Let the canteen team know a new ticket just landed. Notification
+        // writes are best-effort; a full inbox never undoes a placed order.
+        $this->notifications->pushToRoles(
+            [User::ROLE_STAFF, User::ROLE_ADMIN],
+            'New pre-order ' . $order['order_number'],
+            (string) (Auth::name() ?? 'A customer') . ' placed an order for ' . (int) $order['item_count'] . ' item(s).',
+            Notification::TYPE_STAFF
+        );
 
         Flash::success('Order ' . $order['order_number'] . ' is confirmed. We will have it ready for pickup.');
 

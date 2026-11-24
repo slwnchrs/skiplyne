@@ -284,10 +284,11 @@ final class Order
     }
 
     /**
-     * Orders that still need kitchen attention, soonest pickup first.
+     * Orders that still need kitchen attention, soonest placed first.
      *
-     * The queue intentionally includes overdue orders; staff need to see them
-     * even when their pickup window has already passed.
+     * Served (completed) and cancelled orders are deliberately excluded: once
+     * a ticket is handed over it leaves the board. The receipt remains in the
+     * customer's history and the admin dashboard links to its invoice.
      *
      * @return list<array<string, mixed>>
      */
@@ -301,14 +302,12 @@ final class Order
              FROM orders o
              INNER JOIN users u ON u.id = o.user_id
              WHERE o.status IN (:pending, :preparing, :ready)
-                OR (o.status = :completed AND DATE(o.placed_at) = CURDATE())
              ORDER BY o.placed_at ASC, o.id ASC
              LIMIT :limit'
         );
         $statement->bindValue('pending', self::STATUS_PENDING);
         $statement->bindValue('preparing', self::STATUS_PREPARING);
         $statement->bindValue('ready', self::STATUS_READY);
-        $statement->bindValue('completed', self::STATUS_COMPLETED);
         $statement->bindValue('limit', max(1, min(200, $limit)), PDO::PARAM_INT);
         $statement->execute();
 

@@ -549,3 +549,280 @@
         padding: 1.1rem;
     }
 }
+
+/* ==========================================================================
+   Second change set (24 Nov 2026)
+   ========================================================================== */
+
+/* Notification bell + inbox ----------------------------------------------- */
+.site-nav__notifications {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+}
+
+.notification-badge {
+    position: absolute;
+    top: -.45rem;
+    right: -.6rem;
+    display: grid;
+    place-items: center;
+    min-width: 1.15rem;
+    height: 1.15rem;
+    padding: 0 .25rem;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #fff;
+    font-size: .65rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.notification-badge[hidden] {
+    display: none;
+}
+
+.notifications-shell {
+    padding-block: 2rem 3rem;
+}
+
+.notifications-panel {
+    max-width: 56rem;
+}
+
+.notification-list {
+    display: grid;
+    gap: .6rem;
+    margin: 0;
+    padding: .5rem 1rem 1rem;
+    list-style: none;
+}
+
+.notification-item {
+    display: grid;
+    grid-template-columns: 2.6rem 1fr auto;
+    align-items: start;
+    gap: .85rem;
+    padding: .85rem;
+    border: 1px solid #ffedd5;
+    border-radius: .9rem;
+    background: #fffaf5;
+}
+
+.notification-item__icon {
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: .75rem;
+    background: #ffedd5;
+    font-size: 1.15rem;
+}
+
+.notification-item__title {
+    margin: 0;
+    color: #431407;
+    font-weight: 750;
+}
+
+.notification-item__message {
+    margin: .25rem 0 0;
+    color: #7c2d12;
+    font-size: .92rem;
+}
+
+.notification-item__time {
+    margin: .35rem 0 0;
+    color: var(--muted);
+    font-size: .75rem;
+}
+
+/* Kitchen: shift banner, gate and expandable tickets ----------------------- */
+.kitchen-shift {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .6rem .85rem;
+    border: 1px solid #fed7aa;
+    border-radius: 999px;
+    background: #fff;
+}
+
+.kitchen-shift form {
+    margin: 0;
+}
+
+.kitchen-shift__status {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    margin: 0;
+    color: #047857;
+    font-size: .8rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.kitchen-shift__status--off {
+    color: #b45309;
+}
+
+.kitchen-shift__dot {
+    width: .5rem;
+    height: .5rem;
+    border-radius: 50%;
+    background: #10b981;
+}
+
+.kitchen-shift__status--off .kitchen-shift__dot {
+    background: #f59e0b;
+}
+
+.kitchen-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.kitchen-toolbar__hint {
+    margin: 0;
+    color: #9a6b55;
+    font-size: .85rem;
+}
+
+.kitchen-order-details {
+    padding: .35rem .55rem;
+    border: 1px solid #ffedd5;
+    border-radius: 12px;
+    background: #fffaf5;
+}
+
+.kitchen-order-details__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    cursor: pointer;
+    color: #9a3412;
+    font-size: .8rem;
+    font-weight: 750;
+    list-style: none;
+}
+
+.kitchen-order-details__summary::-webkit-details-marker {
+    display: none;
+}
+
+.kitchen-order-details__summary small {
+    color: #9a6b55;
+    font-weight: 600;
+}
+
+.kitchen-order-details[open] .kitchen-items {
+    margin-top: .5rem;
+}
+
+.kitchen-order-details .kitchen-items li {
+    background: #fff;
+}
+
+.kitchen-shift-gate {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgba(67, 20, 7, .55);
+    backdrop-filter: blur(3px);
+}
+
+.kitchen-shift-gate__card {
+    width: min(100%, 27rem);
+    padding: 1.6rem;
+    border-radius: 1.25rem;
+    background: #fff;
+    box-shadow: 0 24px 60px rgba(67, 20, 7, .25);
+    text-align: center;
+}
+
+.kitchen-shift-gate__icon {
+    display: inline-grid;
+    place-items: center;
+    width: 3.4rem;
+    height: 3.4rem;
+    margin-bottom: .75rem;
+    border-radius: 50%;
+    background: #ffedd5;
+    font-size: 1.6rem;
+}
+
+.kitchen-shift-gate__card h2 {
+    margin: .15rem 0 .5rem;
+    color: #431407;
+}
+
+.kitchen-shift-gate__card p:not(.panel__eyebrow) {
+    margin: 0 0 1.1rem;
+    color: #7c2d12;
+    font-size: .9rem;
+    line-height: 1.55;
+}
+
+.kitchen-shift-gate__back {
+    display: inline-block;
+    margin-top: .85rem;
+    color: #9a3412;
+    font-size: .82rem;
+    font-weight: 700;
+}
+
+/* Admin menu: plus buttons and separated stock columns -------------------- */
+.panel__head-actions {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.admin-add-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    padding: 0;
+    border-radius: 999px;
+    font-size: 1.3rem;
+    line-height: 1;
+}
+
+.admin-drawer[hidden],
+#category-form[hidden] {
+    display: none !important;
+}
+
+.admin-drawer .panel__head {
+    margin-bottom: 1rem;
+}
+
+.admin-stock-cell .input--number {
+    width: 6rem;
+}
+
+@media (max-width: 700px) {
+    .notification-item {
+        grid-template-columns: 2.2rem 1fr;
+    }
+
+    .notification-item > .badge {
+        grid-column: 2;
+        justify-self: start;
+    }
+
+    .kitchen-heading {
+        align-items: flex-start;
+    }
+}

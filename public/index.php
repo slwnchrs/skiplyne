@@ -37,6 +37,7 @@ use App\Controllers\Admin\DashboardController;
 use App\Controllers\Admin\ItemController as AdminItemController;
 use App\Controllers\AuthController;
 use App\Controllers\MenuController;
+use App\Controllers\NotificationController;
 use App\Controllers\OrderController;
 use App\Controllers\StaffController;
 use App\Helpers\Database;
@@ -272,6 +273,12 @@ $router->get('/account', [AuthController::class, 'account'], [
 $router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::class]);
 
 /*
+ | Notification inbox — every signed-in role has one. Reading the page clears
+ | it, so the bell badge in the header goes back to zero.
+ */
+$router->get('/notifications', [NotificationController::class, 'index'], [AuthMiddleware::class]);
+
+/*
 |--------------------------------------------------------------------------
 | Menu & daily inventory (Phase 3)
 |--------------------------------------------------------------------------
@@ -347,6 +354,8 @@ $staffMiddleware = [
 
 $router->get('/staff', static fn (Request $request): Response => Response::redirect('/staff/queue'), $staffMiddleware);
 $router->get('/staff/queue', [StaffController::class, 'index'], $staffMiddleware);
+$router->post('/staff/shift/start', [StaffController::class, 'startShift'], $staffMiddleware);
+$router->post('/staff/shift/end', [StaffController::class, 'endShift'], $staffMiddleware);
 $router->get('/staff/queue/data', [StaffController::class, 'data'], $staffMiddleware);
 $router->get('/staff/orders/{id}/invoice', [StaffController::class, 'invoice'], $staffMiddleware);
 $router->post('/staff/orders/{id}/status', [StaffController::class, 'updateStatus'], $staffMiddleware);

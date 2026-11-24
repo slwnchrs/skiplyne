@@ -213,6 +213,226 @@
         }
     }
 
+    /* Admin "+" create forms --------------------------------------------- */
+    function initCreatePanels() {
+        function setPanel(id, open) {
+            var panel = document.querySelector('[data-create-form="' + id + '"]');
+            var button = document.querySelector('[data-create-toggle="' + id + '"]');
+
+            if (!panel) {
+                return;
+            }
+
+            panel.hidden = !open;
+
+            if (button) {
+                button.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+
+            if (open) {
+                var first = panel.querySelector('input:not([type="hidden"]), select, textarea');
+
+                if (first) {
+                    first.focus();
+                }
+            }
+        }
+
+        document.querySelectorAll('[data-create-toggle]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var id = button.getAttribute('data-create-toggle');
+                var panel = document.querySelector('[data-create-form="' + id + '"]');
+
+                if (panel) {
+                    setPanel(id, panel.hidden);
+                }
+            });
+        });
+
+        document.querySelectorAll('[data-create-close]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var form = button.closest('[data-create-form]');
+
+                if (form) {
+                    setPanel(form.getAttribute('data-create-form'), false);
+                }
+            });
+        });
+    }
+
+    /* Designed confirmation pop-up ---------------------------------------- */
+    var confirmDialog = null;
+    var confirmResolver = null;
+    var confirmConfig = null;
+
+    function initConfirmDialog() {
+        var dialog = document.querySelector('[data-confirm-dialog]');
+
+        if (!dialog) {
+            return;
+        }
+
+        var icon = dialog.querySelector('[data-confirm-icon]');
+        var title = dialog.querySelector('[data-confirm-title]');
+        var message = dialog.querySelector('[data-confirm-message]');
+        var confirmButton = dialog.querySelector('[data-confirm-confirm]');
+        var cancelButton = dialog.querySelector('[data-confirm-cancel]');
+        var backdrop = dialog.querySelector('[data-confirm-backdrop]');
+
+        function settle(result) {
+            dialog.hidden = true;
+            document.documentElement.classList.remove('is-confirm-open');
+            document.body.classList.remove('is-confirm-open');
+
+            if (typeof confirmResolver === 'function') {
+                var resolver = confirmResolver;
+                confirmResolver = null;
+                resolver(result);
+            }
+        }
+
+        function close() {
+            settle(false);
+        }
+
+        function confirm() {
+            var action = confirmConfig && typeof confirmConfig.action === 'function' ? confirmConfig.action : null;
+            confirmConfig = null;
+            settle(true);
+
+            if (action) {
+                action();
+            }
+        }
+
+        function show(message, config) {
+            if (icon) {
+                icon.classList.toggle('confirm-dialog__icon--danger', Boolean(config.danger));
+                icon.textContent = config.icon || (config.danger ? '\u26A0' : '\u2139');
+            }
+
+            if (title) {
+                title.textContent = config.title || 'Please confirm';
+            }
+
+            if (message) {
+                message.textContent = message;
+            }
+
+            if (confirmButton) {
+                confirmButton.classList.toggle('btn--danger', Boolean(config.danger));
+                confirmButton.classList.toggle('btn--primary', !config.danger);
+                confirmButton.textContent = config.confirmLabel || 'Confirm';
+            }
+
+            if (cancelButton) {
+                cancelButton.textContent = config.cancelLabel || 'Cancel';
+            }
+
+            dialog.hidden = false;
+            document.documentElement.classList.add('is-confirm-open');
+            document.body.classList.add('is-confirm-open');
+
+            var toFocus = config.danger ? confirmButton : cancelButton;
+
+            if (toFocus) {
+                toFocus.focus();
+            }
+        }
+
+        function ask(message, options) {
+            var config = {
+                title: 'Please confirm',
+                confirmLabel: 'Confirm',
+                cancelLabel: 'Cancel',
+                danger: false,
+                icon: null,
+                action: null
+            };
+
+            if (options && typeof options === 'object') {
+                Object.keys(options).forEach(function (key) {
+                    config[key] = options[key];
+                });
+            }
+
+            return new Promise(function (resolve) {
+                var previous = confirmResolver;
+
+                confirmResolver = function (result) {
+                    resolve(result);
+
+                    if (previous) {
+                        previous(result);
+                    }
+                };
+
+                confirmConfig = config;
+                show(message, config);
+            });
+        }
+
+        window.SkipLyneConfirm = {
+            ask: function (message, options) {
+                return ask(message, options);
+            }
+        };
+
+        if (confirmButton) {
+            confirmButton.addEventListener('click', function () {
+                confirm();
+            });
+        }
+
+        if (cancelButton) {
+            cancelButton.addEventListener('click', function () {
+                close();
+            });
+        }
+
+        if (backdrop) {
+            backdrop.addEventListener('click', function (event) {
+                if (event.target === backdrop) {
+                    close();
+                }
+            });
+        }
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !dialog.hidden) {
+                event.preventDefault();
+                close();
+            }
+        });
+
+        document.addEventListener('submit', function (event) {
+            var form = event.target;
+
+            if (!form || typeof form.hasAttribute !== 'function' || !form.hasAttribute('data-confirm')) {
+                return;
+            }
+
+            event.preventDefault();
+
+            window.SkipLyneConfirm.ask(form.getAttribute('data-confirm'), {
+                title: form.getAttribute('data-confirm-title') || undefined,
+                confirmLabel: form.getAttribute('data-confirm-label') || undefined,
+                danger: form.getAttribute('data-confirm-danger') === '1' || undefined,
+                action: function () {
+                    if (typeof form.removeAttribute === 'function') {
+                        form.removeAttribute('data-confirm');
+                    }
+
+                    if (typeof form.requestSubmit === 'function') {
+                        form.requestSubmit();
+                    } else {
+                        form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                    }
+                }
+            });
+        }, true);
+    }
+
     /* Cashless QR preview at checkout ------------------------------------ */
     function initPaymentQr() {
         var radios = document.querySelectorAll('input[name="payment_method"]');
@@ -247,7 +467,9 @@
         initIconSearch();
         initCategoryScroller();
         initAdminEditDropdowns();
+        initCreatePanels();
         initPaymentQr();
+        initConfirmDialog();
     }
 
     if (document.readyState === 'loading') {

@@ -350,6 +350,7 @@ final class ItemController
             'stats' => $stats,
             'form' => $form,
             'categoryToEdit' => $editCategory,
+            'showCategoryForm' => Sanitizer::bool($request->query('create_category', '0')),
             'today' => $today,
         ], [
             'title' => 'Menu management',

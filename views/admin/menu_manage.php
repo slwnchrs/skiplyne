@@ -10,6 +10,7 @@
  * @var array{total: int, active: int, archived: int, low: int, sold_out: int, not_stocked: int} $stats
  * @var array{mode: string, item: array<string, mixed>|null, errors: array<string, string>, old: array<string, mixed>} $form
  * @var array<string, mixed>|null $categoryToEdit
+ * @var bool   $showCategoryForm
  * @var string $today
  */
 
@@ -54,7 +55,10 @@ $categoryAction = is_array($categoryForm)
     ? url('admin/categories/' . $categoryForm['id'])
     : url('admin/categories');
 
+/* Create forms start collapsed; a plus button reveals them. Validation
+   failures and "edit category" requests reopen the relevant form. */
 $keepFormOpen = $errors !== [];
+$categoryFormOpen = is_array($categoryForm) || (bool) ($showCategoryForm ?? false);
 
 /**
  * Render the editable fields shared by the create drawer and the row dropdowns.
@@ -135,7 +139,9 @@ $renderFields = static function (?array $item) use ($field, $errorFor, $selected
                 <p class="form-error"><?= e($errorFor('price')) ?></p>
             <?php endif; ?>
         </div>
+    </div>
 
+    <div class="admin-form-row">
         <div class="form-field <?= $errorFor('stock_total') !== '' ? 'form-field--error' : '' ?>">
             <label for="item-stock-<?= $source !== null ? (int) $source['id'] : 'new' ?>">Stock limit</label>
             <input
@@ -250,14 +256,14 @@ $renderFields = static function (?array $item) use ($field, $errorFor, $selected
     </dl>
 
     <?php if (!$isEdit): ?>
-        <details class="panel admin-drawer" id="item-form" <?= $keepFormOpen ? 'open' : '' ?>>
-            <summary class="admin-drawer__summary">
-                <span>
-                    <span class="panel__eyebrow">New item</span>
-                    <strong>Add a menu item</strong>
-                </span>
-                <span class="admin-drawer__toggle" aria-hidden="true">Open form</span>
-            </summary>
+        <section class="panel admin-drawer" id="item-form" data-create-form="item-form" <?= $keepFormOpen ? '' : 'hidden' ?>>
+            <div class="panel__head">
+                <div>
+                    <p class="panel__eyebrow">New item</p>
+                    <h2>Add a menu item</h2>
+                </div>
+                <button type="button" class="btn btn--ghost btn--sm" data-create-close aria-label="Close add item form">&times;</button>
+            </div>
 
             <div class="admin-drawer__body">
                 <?php if (!empty($errors['form'])): ?>
@@ -272,7 +278,7 @@ $renderFields = static function (?array $item) use ($field, $errorFor, $selected
                     </div>
                 </form>
             </div>
-        </details>
+        </section>
     <?php endif; ?>
 
     <section class="panel" aria-labelledby="catalogue-heading">
@@ -281,12 +287,25 @@ $renderFields = static function (?array $item) use ($field, $errorFor, $selected
                 <p class="panel__eyebrow">Catalogue</p>
                 <h2 id="catalogue-heading">All menu items</h2>
             </div>
-            <span class="badge badge--neutral"><?= e((string) $stats['total']) ?> total</span>
+            <div class="panel__head-actions">
+                <span class="badge badge--neutral"><?= e((string) $stats['total']) ?> total</span>
+                <?php if (!$isEdit): ?>
+                    <button
+                        type="button"
+                        class="btn btn--primary btn--sm admin-add-btn"
+                        data-create-toggle="item-form"
+                        aria-controls="item-form"
+                        aria-expanded="<?= $keepFormOpen ? 'true' : 'false' ?>"
+                        aria-label="Add a menu item"
+                        title="Add a menu item"
+                    >+</button>
+                <?php endif; ?>
+            </div>
         </div>
 
         <?php if ($items === []): ?>
             <div class="admin-empty">
-                <p>The menu is empty. Add your first item using the form above.</p>
+                <p>The menu is empty. Use the + button above to add your first item.</p>
             </div>
         <?php else: ?>
             <form method="post" action="<?= e(url('admin/menu/stock')) ?>" class="stock-form">
@@ -298,7 +317,8 @@ $renderFields = static function (?array $item) use ($field, $errorFor, $selected
                                 <th scope="col">Item</th>
                                 <th scope="col">Category</th>
                                 <th scope="col">Price</th>
-                                <th scope="col">Stock / Low at</th>
+                                <th scope="col">Stock</th>
+                                <th scope="col">Low stock at</th>
                                 <th scope="col">Availability</th>
                                 <th scope="col"><span class="sr-only">Actions</span></th>
                             </tr>
@@ -333,7 +353,7 @@ $renderFields = static function (?array $item) use ($field, $errorFor, $selected
                                     </td>
                                     <td><?= e((string) ($item['category_name'] ?? 'Uncategorised')) ?></td>
                                     <td><strong><?= e(money($item['price'])) ?></strong></td>
-                                    <td class="inventory-input-cell">
+                                    <td class="admin-stock-cell">
                                         <label class="sr-only" for="stock-<?= e((string) $item['id']) ?>">Stock limit for <?= e((string) $item['name']) ?></label>
                                         <input
                                             class="input input--number"
@@ -346,6 +366,8 @@ $renderFields = static function (?array $item) use ($field, $errorFor, $selected
                                             value="<?= e((string) $item['stock_total']) ?>"
                                             placeholder="Limit"
                                         >
+                                    </td>
+                                    <td class="admin-stock-cell">
                                         <label class="sr-only" for="threshold-<?= e((string) $item['id']) ?>">Low stock at for <?= e((string) $item['name']) ?></label>
                                         <input
                                             class="input input--number inventory-threshold"
@@ -448,16 +470,33 @@ $renderFields = static function (?array $item) use ($field, $errorFor, $selected
     <section class="panel category-panel" id="categories" aria-labelledby="categories-heading">
         <div class="panel__head">
             <div>
-                <p class="panel__eyebrow">Taxonomy</p>
-                <h2 id="categories-heading"><?= is_array($categoryForm) ? 'Edit category' : 'Add a category' ?></h2>
+                <p class="panel__eyebrow"><?= is_array($categoryForm) ? 'Edit category' : 'Taxonomy' ?></p>
+                <h2 id="categories-heading">Categories</h2>
             </div>
             <?php if (is_array($categoryForm)): ?>
                 <a class="btn btn--ghost btn--sm" href="<?= e(url('admin/menu#categories')) ?>">Cancel</a>
+            <?php else: ?>
+                <button
+                    type="button"
+                    class="btn btn--primary btn--sm admin-add-btn"
+                    data-create-toggle="category-form"
+                    aria-controls="category-form"
+                    aria-expanded="<?= $categoryFormOpen ? 'true' : 'false' ?>"
+                    aria-label="Add a category"
+                    title="Add a category"
+                >+</button>
             <?php endif; ?>
         </div>
 
         <div class="admin-grid">
-            <form class="form form--compact" method="post" action="<?= e($categoryAction) ?>">
+            <form
+                class="form form--compact"
+                id="category-form"
+                data-create-form="category-form"
+                <?= $categoryFormOpen ? '' : 'hidden' ?>
+                method="post"
+                action="<?= e($categoryAction) ?>"
+            >
                 <?= Sanitizer::csrfField() ?>
 
                 <div class="form-field">
@@ -503,9 +542,14 @@ $renderFields = static function (?array $item) use ($field, $errorFor, $selected
                     </label>
                 </div>
 
-                <button class="btn btn--primary btn--block" type="submit">
-                    <?= is_array($categoryForm) ? 'Save category' : 'Create category' ?>
-                </button>
+                <div class="form-actions">
+                    <button class="btn btn--primary" type="submit">
+                        <?= is_array($categoryForm) ? 'Save category' : 'Create category' ?>
+                    </button>
+                    <?php if (!is_array($categoryForm)): ?>
+                        <button type="button" class="btn btn--ghost" data-create-close>Cancel</button>
+                    <?php endif; ?>
+                </div>
             </form>
 
             <div class="category-list-wrap">

@@ -39,13 +39,13 @@ final class CategoryController
         if ($errors !== []) {
             Flash::error(implode(' ', $errors));
 
-            return Response::redirect('/admin/menu#categories');
+            return Response::redirect('/admin/menu?create_category=1#categories');
         }
 
         if ($this->categories->nameExists($data['name'])) {
             Flash::error('A category called “' . $data['name'] . '” already exists.');
 
-            return Response::redirect('/admin/menu#categories');
+            return Response::redirect('/admin/menu?create_category=1#categories');
         }
 
         try {
@@ -53,12 +53,12 @@ final class CategoryController
         } catch (InvalidArgumentException $exception) {
             Flash::error($exception->getMessage());
 
-            return Response::redirect('/admin/menu#categories');
+            return Response::redirect('/admin/menu?create_category=1#categories');
         } catch (Throwable $exception) {
             Logger::exception($exception, 'Category creation failed');
             Flash::error('The category could not be saved right now. Please try again.');
 
-            return Response::redirect('/admin/menu#categories');
+            return Response::redirect('/admin/menu?create_category=1#categories');
         }
 
         Flash::success('Category “' . $created['name'] . '” was created.');

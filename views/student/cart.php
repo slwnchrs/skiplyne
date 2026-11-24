@@ -132,7 +132,13 @@ $configJson = json_encode(
                 </div>
             </dl>
 
-            <form method="post" action="<?= e(url('orders')) ?>" class="cart-form" data-cart-form>
+            <form
+                method="post"
+                action="<?= e(url('orders')) ?>"
+                class="cart-form"
+                data-cart-form
+                onsubmit="return confirm('Place this pre-order? Your items will be reserved and the kitchen will be notified.');"
+            >
                 <?= Sanitizer::csrfField() ?>
 
                 <fieldset class="form-field payment-methods">

@@ -13,9 +13,9 @@ use App\Models\Order;
 
 $actionFor = static function (string $status): array {
     return match ($status) {
-        Order::STATUS_PREPARING => ['Start Preparing', 'kitchen-action--preparing', null],
-        Order::STATUS_READY => ['Mark Ready', 'kitchen-action--ready', null],
-        Order::STATUS_COMPLETED => ['Complete Pickup', 'kitchen-action--complete', null],
+        Order::STATUS_PREPARING => ['Start Preparing', 'kitchen-action--preparing', 'Start preparing this order? The kitchen will begin cooking it now.'],
+        Order::STATUS_READY => ['Mark Ready', 'kitchen-action--ready', 'Mark this order ready for pickup? Customers will be told to collect it.'],
+        Order::STATUS_COMPLETED => ['Complete Pickup', 'kitchen-action--complete', 'Complete this pickup? This records the handover and closes the order.'],
         Order::STATUS_CANCELLED => [
             'Cancel',
             'kitchen-action--cancel',
@@ -71,20 +71,31 @@ $formatTime = static function (mixed $value): string {
                 </span>
             </header>
 
-            <ul class="kitchen-items" aria-label="Items in this order">
-                <?php foreach ($items as $line): ?>
-                    <li>
-                        <span class="kitchen-items__qty"><?= e((string) $line['quantity']) ?>&times;</span>
-                        <span class="kitchen-items__name"><?= e((string) $line['item_name']) ?></span>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
+            <details
+                class="kitchen-order-details"
+                data-order-details
+                data-order-id="<?= e((string) $order['id']) ?>"
+            >
+                <summary class="kitchen-order-details__summary">
+                    <span>View full order</span>
+                    <small><?= e((string) count($items)) ?> item<?= count($items) === 1 ? '' : 's' ?></small>
+                </summary>
 
-            <?php if (!empty($order['notes'])): ?>
-                <p class="kitchen-notes">
-                    <strong>Note:</strong> <?= nl2br(e((string) $order['notes'])) ?>
-                </p>
-            <?php endif; ?>
+                <ul class="kitchen-items" aria-label="Items in this order">
+                    <?php foreach ($items as $line): ?>
+                        <li>
+                            <span class="kitchen-items__qty"><?= e((string) $line['quantity']) ?>&times;</span>
+                            <span class="kitchen-items__name"><?= e((string) $line['item_name']) ?></span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+
+                <?php if (!empty($order['notes'])): ?>
+                    <p class="kitchen-notes">
+                        <strong>Note:</strong> <?= nl2br(e((string) $order['notes'])) ?>
+                    </p>
+                <?php endif; ?>
+            </details>
 
             <footer class="kitchen-card__actions">
                 <?php foreach (Order::transitions($status) as $target): ?>
@@ -99,12 +110,6 @@ $formatTime = static function (mixed $value): string {
                         <?= e($label) ?>
                     </button>
                 <?php endforeach; ?>
-
-                <?php if ($status === Order::STATUS_COMPLETED): ?>
-                    <a class="btn btn--ghost btn--sm" href="<?= e(url('staff/orders/' . $order['id'] . '/invoice')) ?>">
-                        Print invoice
-                    </a>
-                <?php endif; ?>
             </footer>
         </article>
     <?php endforeach; ?>

@@ -32,6 +32,7 @@ JS + custom CSS.
 14. [Complete Feature List (Condensed)](#14-complete-feature-list-condensed)
 15. [Flows & Logic Summaries](#15-flows--logic-summaries)
 16. [Change Report — 24 November 2026](#16-change-report--24-november-2026)
+17. [Change Report — 24 November 2026 (second pass)](#17-change-report--24-november-2026-second-pass)
 
 ---
 
@@ -949,5 +950,166 @@ do not need the migration.
 - No console errors or 5xx responses were observed in those runs.
 - One test order (`SL-261124-8F835C`) was placed and completed while verifying
   checkout, handover and invoice behaviour.
+
+## 17. Change Report — 24 November 2026 (second pass)
+
+This section records the six additional requested changes. As with §16, the
+earlier sections remain the historical inventory; where they conflict with this
+section, **this section wins**.
+
+### 17.1 Summary of changes
+
+| # | Request | Implementation |
+|---|---------|----------------|
+| 1 | Kitchen queue for admin & staff: remove an item once it is finally served; staff can view the full order or not | Completed tickets no longer appear in `Order::queue()` — only pending, preparing and ready orders are returned. Each ticket now has a collapsed `View full order` disclosure for its item lines and notes, plus a board-wide **Show / Hide full orders** toggle. Open details survive polling refreshes. Completed orders remain in customer history; admins get an **Invoice** link beside them on the dashboard. |
+| 2 | Staff must start a shift before processing orders | `service_shifts` is now clock-in/out storage. The kitchen board opens behind a **Start your shift** dialog until a shift is open for today; there is also a compact shift banner with Start/End controls. `POST /staff/shift/start` and `/staff/shift/end` back the buttons, and every status transition is rejected with HTTP 409 until a shift is active. Applies to staff and admins working the queue. |
+| 3 | Admin "create category" becomes a plus button | The category form starts hidden. A `+` button in the Categories panel head reveals it; validation failures reopen it via `?create_category=1#categories`. |
+| 4 | Admin "add item" also becomes a plus button | The old always-open create drawer is replaced by a `+` button in the Catalogue panel head that reveals the item form. It stays open when a create form submission fails validation. |
+| 5 | Separate stock and stock low-at | The catalogue table now has two columns — **Stock** and **Low stock at** — instead of one combined "Stock / Low at" column. The add/edit form also puts price on its own row and stock/low-at in a separate row. The existing `stocks[id]` / `thresholds[id]` payload and `bulkSetStock()` logic are unchanged. |
+| 6 | Notification section: see all updates, wipe them once viewed | New `notifications` table, `Notification` model, `GET /notifications` page and a header bell with an unread count. New pre-orders notify staff and admins; order status changes notify the customer. Opening the inbox lists every waiting update and then deletes them, so a subsequent visit shows an empty state and a zero badge. |
+
+### 17.2 Kitchen queue details
+
+- `Order::queue()` — `WHERE o.status IN ('pending','preparing','ready')`; the
+  previous `OR (status = 'completed' AND placed_at = today)` clause is gone, so
+  a served ticket disappears on the next refresh (and immediately after the
+  action succeeds).
+- `views/staff/_queue_cards.php` — item lines and the optional note live inside
+  `<details data-order-details>` with a summary showing the item count.
+- `views/staff/kitchen_queue.php` — `Show full orders` / `Hide full orders`
+  toggle, shift banner, and the modal clock-in gate.
+- `public/assets/js/kitchen.js` — keeps expanded ticket ids in a `Set` so a
+  polling refresh cannot collapse them; re-disables ticket actions whenever a
+  queue payload reports `shift_active: false`.
+
+**Assumption:** "view the full order" was interpreted as revealing the item
+breakdown (quantity × name) and customer note, not restoring the old phase
+columns. Both an individual card toggle and a board-wide toggle are provided.
+
+### 17.3 Staff shift gating
+
+- `ServiceShift` gained `isActive()`, `start()` and `end()`. Starting when a
+  shift is already open is a no-op; ending requires a recorded start.
+- `StaffController` loads today's shift for the board and the JSON feed, and
+  `updateStatus()` checks `ServiceShift::isActive()` **after** CSRF validation
+  but before calling `Order::transition()`. Forged POSTs get a 409 JSON/HTML
+  error with the message "Start your shift before processing kitchen orders."
+- Clock-in reuses `service_shifts.started_at` (`ended_at = NULL`); clock-out
+  stamps `ended_at`. The admin dashboard's manual shift-time form still writes
+  the same row, so the two views stay consistent.
+- **Assumption:** admins are gated too, because they can process tickets from
+  the same board. The gate and banner use the same record for every role.
+
+### 17.4 Notifications
+
+- `notifications` columns: `id`, `user_id` (FK → users, `ON DELETE CASCADE`),
+  `type` (`order` / `staff` / `update`), `title`, `message`, `created_at`;
+  index `(user_id, created_at)`.
+- `Notification::push()` and `pushToRoles()` are best-effort: database failures
+  are logged and never undo the checkout or status change that caused them.
+- The header bell is rendered for every signed-in role and hides itself when
+  the count is zero. The inbox page is the "viewed" event: load → display →
+  `clearForUser()`.
+- Updates currently generated:
+  - new pre-order → every active staff/admin account;
+  - status change → the customer who placed that order.
+- Flash toasts (`Flash::success` etc.) are unchanged: they are short-lived
+  confirmations, while the inbox is the persistent (until viewed) feed.
+
+### 17.5 Database migration
+
+Run once on an existing installation:
+
+```bash
+mysql -u root -p skipline_db < database/migration_20261124_notifications.sql
+```
+
+`database/schema.sql` now includes the `notifications` table, so fresh
+installs need no migration. The earlier `migration_20261124.sql` is still
+required when upgrading from the pre-stock schema.
+
+### 17.6 New / changed files
+
+- Added: `database/migration_20261124_notifications.sql`,
+  `src/Models/Notification.php`, `src/Controllers/NotificationController.php`,
+  `views/auth/notifications.php`.
+- Updated: `public/index.php` (routes), `src/Controllers/StaffController.php`,
+  `src/Controllers/OrderController.php`, `src/Controllers/Admin/ItemController.php`,
+  `src/Controllers/Admin/CategoryController.php`, `src/Models/Order.php`,
+  `src/Models/ServiceShift.php`, `database/schema.sql`,
+  `views/staff/kitchen_queue.php`, `views/staff/_queue_cards.php`,
+  `views/admin/menu_manage.php`, `views/admin/dashboard.php`,
+  `views/layouts/header.php`, `public/assets/js/kitchen.js`,
+  `public/assets/js/ui.js`, `public/assets/css/updates.css`, and this report.
+
+### 17.7 Added routes
+
+| Method | URI | Handler | Middleware |
+|---|---|---|---|
+| GET | `/notifications` | `NotificationController@index` | Auth (any role) |
+| POST | `/staff/shift/start` | `StaffController@startShift` | Auth + staff/admin (CSRF) |
+| POST | `/staff/shift/end` | `StaffController@endShift` | Auth + staff/admin (CSRF) |
+
+Registered route total: **34** (was 31).
+
+### 17.8 Verification performed
+
+- `php -l` passed for every PHP file in `src/`, `views/`, `public/` and `config/`.
+- Migration applied to the local `skipline_db`; the `notifications` table is present.
+- Headless browser runs:
+  - staff: gate shown before clock-in, ticket actions disabled, gate removed
+    and shift banner shown after starting; expand/collapse of one ticket and
+    all tickets; Start Preparing → Mark Ready → Complete Pickup removed the
+    ticket from the board; a forged status POST without an active shift
+    returned 409;
+  - admin: both create forms hidden initially, `+` buttons reveal them,
+    duplicate-name errors reopen the category form, headers read **STOCK** and
+    **LOW STOCK AT**, invoice link appears on completed dashboard rows;
+  - student: bell badge showed the queued update, the inbox listed it, and on
+    reload the badge was gone with the empty-state message displayed.
+- No page-level console errors or 5xx responses in those runs (the only 409
+  was the intentional shift-gate check).
+
+---
+
+## 18. Change Report — 24 November 2026 (third pass)
+
+This section records the requested change: important actions that mutate real
+state now prompt through a simple pop-up window before they run.
+
+### 18.1 Summary of changes
+
+| # | Request | Implementation |
+|---|---------|----------------|
+| 1 | Simple pop-up confirmation for important actions | Every important mutating action now prompts via a simple pop-up before it executes. |
+
+### 18.2 Actions now prompting for confirmation
+
+- Kitchen ticket actions all carry a `data-confirm` message and are gated by
+  the existing `window.confirm` flow in `public/assets/js/kitchen.js`:
+  - Start Preparing (`pending → preparing`): "Start preparing this order? The kitchen will begin cooking it now."
+  - Mark Ready (`preparing → ready_for_pickup`): "Mark this order ready for pickup? Customers will be told to collect it."
+  - Complete Pickup (`ready_for_pickup → completed`): "Complete this pickup? This records the handover and closes the order."
+  - Cancel (`pending`/`preparing → cancelled`): already prompted ("Cancel this order and return its stock? This cannot be undone.").
+- Staff end-of-shift: the shift-end form in `views/staff/kitchen_queue.php` now
+  uses `onsubmit="return confirm('End your shift? Kitchen order processing will stop until you start again.');"`,
+  so clocking out asks before it stops the queue.
+- Admin remove QR: the `POST /admin/qr/remove` form in `views/admin/dashboard.php`
+  now uses an inline `onsubmit="return confirm('Remove the cashless payment QR? Customers will no longer see it at checkout.');"` prompt.
+- Customer checkout: the cart form in `views/student/cart.php` now uses an inline
+  `onsubmit="return confirm('Place this pre-order? Your items will be reserved and the kitchen will be notified.');"` prompt before
+  `POST /orders` places the order.
+
+### 18.3 Intentionally unguarded
+
+- Admin content-entry forms (create/edit menu item, save stock, save shift
+  times, upload QR): validated server-side; not destructive actions.
+- Admin archive/restore and category hide/show: reversible visibility toggles.
+- Staff shift start: positive unlock action; the shift gate already prompts.
+
+### 18.4 Verification performed
+
+- `php -l` passed on every changed PHP file in `views/` (`_queue_cards.php`,
+  `kitchen_queue.php`, `dashboard.php`, `cart.php`).
 
 *End of Complete Feature Report.*

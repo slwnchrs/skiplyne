@@ -108,6 +108,27 @@ CREATE TABLE IF NOT EXISTS app_settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------
+-- Notification inbox
+-- ---------------------------------------------------------------------------
+-- Updates accumulate here until the owner opens /notifications; viewing the
+-- page wipes the list. Notifications are per user, so an account never sees
+-- another account's order activity.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS notifications (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id     INT UNSIGNED NOT NULL,
+    type        VARCHAR(32) NOT NULL DEFAULT 'update',
+    title       VARCHAR(150) NOT NULL,
+    message     VARCHAR(500) NULL DEFAULT NULL,
+    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_notifications_user (user_id, created_at),
+    CONSTRAINT fk_notifications_user
+        FOREIGN KEY (user_id) REFERENCES users (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
 -- Orders
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS orders (
