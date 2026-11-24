@@ -40,7 +40,6 @@ $configJson = json_encode(
     <header class="page-head">
         <div>
             <p class="eyebrow">
-                <span class="eyebrow__dot" aria-hidden="true"></span>
                 Checkout &middot; <?= e(date('D j M', strtotime($today))) ?>
             </p>
             <h1>Your lunch cart</h1>

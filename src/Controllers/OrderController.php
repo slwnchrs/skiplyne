@@ -140,17 +140,38 @@ final class OrderController
     public function index(Request $request): Response
     {
         $userId = (int) Auth::id();
+        $orders = $this->orders->forUser($userId);
 
         return View::page('student.order_history', [
-            'orders' => $this->orders->forUser($userId),
+            'orders' => $orders,
             'summary' => $this->orders->summaryForUser($userId),
             'accountName' => (string) (Auth::name() ?? 'My account'),
+            'canClearHistory' => true,
         ], [
             'title' => 'Your orders',
             'body_class' => 'page-orders',
         ])
             ->withHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate')
             ->withHeader('Vary', 'Cookie');
+    }
+
+    /** Clear this account's completed and cancelled order history. */
+    public function clearHistory(Request $request): Response
+    {
+        $this->verifyCsrf($request);
+
+        $deleted = $this->orders->clearHistoryForUser((int) Auth::id());
+
+        if ($deleted > 0) {
+            Flash::success(
+                $deleted . ' completed or cancelled order' . ($deleted === 1 ? ' was' : 's were')
+                . ' removed from your history. Active orders were kept.'
+            );
+        } else {
+            Flash::info('There are no completed or cancelled orders to clear. Active orders were kept.');
+        }
+
+        return Response::redirect('/orders');
     }
 
     /**
@@ -295,7 +316,7 @@ final class OrderController
     private function verifyCsrf(Request $request): void
     {
         if (!Sanitizer::verifyRequest($request)) {
-            throw new HttpException(419, 'Your session expired before the order was submitted. Please try again.');
+            throw new HttpException(419, 'Your session expired. Please refresh and try again.');
         }
     }
 }

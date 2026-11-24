@@ -29,7 +29,6 @@ $typeMeta = [
 <div class="container notifications-shell">
     <header class="page-head">
         <div>
-            <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> Your inbox</p>
             <h1>Notifications</h1>
             <p class="page-head__lede">
                 Opening this page marks your updates as viewed and clears them from the bell.

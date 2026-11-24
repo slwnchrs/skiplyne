@@ -44,7 +44,6 @@ if ($currentUser !== null) {
     <div class="container home-hero__inner">
         <div class="home-hero__copy">
             <p class="eyebrow">
-                <span class="eyebrow__dot" aria-hidden="true"></span>
                 School canteen pre-ordering
             </p>
             <h1>
@@ -122,7 +121,7 @@ if ($currentUser !== null) {
 
 <section class="container home-section" aria-labelledby="how-heading">
     <div class="home-section__head">
-        <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> How pre-ordering works</p>
+        <p class="eyebrow">How pre-ordering works</p>
         <h2 id="how-heading">Three steps to a calmer lunch break</h2>
         <p class="home-section__lede">
             SkipLyne keeps the canteen moving by taking the order before the rush starts.

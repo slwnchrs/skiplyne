@@ -305,6 +305,11 @@ $router->get('/menu', [MenuController::class, 'index'], [
 | are limited to students and teachers.
 |
 */
+$orderHistoryMiddleware = [
+    AuthMiddleware::class,
+    RoleMiddleware::allow(User::ROLE_STUDENT, User::ROLE_TEACHER, User::ROLE_ADMIN),
+];
+
 $orderMiddleware = [
     AuthMiddleware::class,
     RoleMiddleware::allow(User::ROLE_STUDENT, User::ROLE_TEACHER),
@@ -312,7 +317,8 @@ $orderMiddleware = [
 
 $router->get('/cart', [OrderController::class, 'cart'], $orderMiddleware);
 $router->post('/orders', [OrderController::class, 'store'], $orderMiddleware);
-$router->get('/orders', [OrderController::class, 'index'], $orderMiddleware);
+$router->get('/orders', [OrderController::class, 'index'], $orderHistoryMiddleware);
+$router->post('/orders/history/clear', [OrderController::class, 'clearHistory'], $orderHistoryMiddleware);
 $router->get('/orders/{id}', [OrderController::class, 'show'], $orderMiddleware);
 $router->get('/orders/{id}/status', [OrderController::class, 'status'], $orderMiddleware);
 $router->post('/orders/{id}/cancel', [OrderController::class, 'cancel'], $orderMiddleware);

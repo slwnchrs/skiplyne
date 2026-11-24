@@ -81,6 +81,7 @@ $isKitchenQueue = $pageClass === 'page-kitchen';
                     <a class="site-nav__link<?= $isAdminDashboard ? ' is-active' : '' ?>" href="<?= e(url('admin')) ?>">Dashboard</a>
                     <a class="site-nav__link<?= $isAdminMenu ? ' is-active' : '' ?>" href="<?= e(url('admin/menu')) ?>">Menu items</a>
                     <a class="site-nav__link<?= $isKitchenQueue ? ' is-active' : '' ?>" href="<?= e(url('staff/queue')) ?>">Kitchen queue</a>
+                    <a class="site-nav__link<?= $pageClass === 'page-orders' ? ' is-active' : '' ?>" href="<?= e(url('orders')) ?>">Order history</a>
                 <?php endif; ?>
 
                 <?php if (!Auth::isAdmin() && !$isCustomer): ?>

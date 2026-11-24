@@ -41,7 +41,6 @@ $formatWhen = static function (mixed $value): string {
 >
     <header class="page-head kitchen-heading">
         <div>
-            <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> Live service board</p>
             <h1>Kitchen queue</h1>
             <p class="page-head__lede">
                 Tap the next action on each ticket as it moves from the pass to the counter.

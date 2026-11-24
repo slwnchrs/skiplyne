@@ -4,10 +4,13 @@
  *
  * @var array<string, mixed> $user
  * @var string               $roleLabel
+ * @var list<array<string, mixed>> $menuItems
  */
 
 use App\Helpers\Sanitizer;
+use App\Models\MenuItem;
 
+$menuItems = $menuItems ?? [];
 $firstName = strtok((string) $user['full_name'], ' ') ?: (string) $user['full_name'];
 $lastLogin = !empty($user['last_login_at'])
     ? date('j M Y, H:i', strtotime((string) $user['last_login_at']))
@@ -22,11 +25,7 @@ $nextSteps = match ((string) $user['role']) {
         ['Menu management', 'Add, edit, archive and stock food items with image uploads.', 'Live'],
         ['Service shift', 'Record shift start/end times and review the sales graph.', 'Live'],
     ],
-    'staff' => [
-        ['Kitchen queue', 'Work through the order cards at the pass.', 'Live'],
-        ['Touch-friendly controls', 'Large status buttons built for a busy counter.', 'Live'],
-        ['Printable invoices', 'Record the actual pickup time when you hand over an order.', 'Live'],
-    ],
+    'staff' => [],
     default => [
         ['Browse the menu', 'Filter by category and see live stock availability.', 'Live'],
         ['Build a cart', 'Choose quantities and a pickup slot that suits you.', 'Live'],
@@ -75,25 +74,56 @@ $nextSteps = match ((string) $user['role']) {
         </dl>
 
         <div class="account-grid">
-            <section class="panel" aria-labelledby="next-heading">
+            <section class="panel" aria-labelledby="<?= (string) $user['role'] === 'staff' ? 'stock-heading' : 'next-heading' ?>">
                 <div class="panel__head">
                     <div>
-                        <p class="panel__eyebrow">Roadmap</p>
-                        <h2 id="next-heading">What&rsquo;s coming for you</h2>
+                        <?php if ((string) $user['role'] === 'staff'): ?>
+                            <p class="panel__eyebrow">Kitchen</p>
+                            <h2 id="stock-heading">Current item stock</h2>
+                        <?php else: ?>
+                            <p class="panel__eyebrow">Account</p>
+                            <h2 id="next-heading">Quick links</h2>
+                        <?php endif; ?>
                     </div>
                 </div>
 
-                <ul class="next-steps">
-                    <?php foreach ($nextSteps as [$title, $description, $phase]): ?>
-                        <li>
-                            <div>
-                                <strong><?= e($title) ?></strong>
-                                <span><?= e($description) ?></span>
-                            </div>
-                            <span class="badge badge--neutral"><?= e($phase) ?></span>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
+                <?php if ((string) $user['role'] === 'staff'): ?>
+                    <?php if ($menuItems === []): ?>
+                        <p class="muted">There are no active menu items right now.</p>
+                    <?php else: ?>
+                        <ul class="next-steps">
+                            <?php foreach ($menuItems as $item): ?>
+                                <?php
+                                [$stockClass, $stockText] = match ($item['stock_state']) {
+                                    MenuItem::STOCK_AVAILABLE => ['badge--success', $item['stock_remaining'] . ' left'],
+                                    MenuItem::STOCK_LOW => ['badge--warning', 'Low: ' . $item['stock_remaining'] . ' left'],
+                                    MenuItem::STOCK_OUT => ['badge--danger', 'Sold out'],
+                                    default => ['badge--neutral', 'Not stocked'],
+                                };
+                                ?>
+                                <li>
+                                    <div>
+                                        <strong><?= e((string) $item['name']) ?></strong>
+                                        <span><?= e((string) ($item['category_name'] ?? 'Uncategorised')) ?></span>
+                                    </div>
+                                    <span class="badge <?= e($stockClass) ?>"><?= e($stockText) ?></span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                <?php else: ?>
+                    <ul class="next-steps">
+                        <?php foreach ($nextSteps as [$title, $description, $phase]): ?>
+                            <li>
+                                <div>
+                                    <strong><?= e($title) ?></strong>
+                                    <span><?= e($description) ?></span>
+                                </div>
+                                <span class="badge badge--neutral"><?= e($phase) ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
             </section>
 
             <aside class="panel" aria-labelledby="session-heading">

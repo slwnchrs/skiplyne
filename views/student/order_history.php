@@ -3,12 +3,17 @@
  * Student / teacher order history.
  *
  * @var list<array<string, mixed>> $orders
- * @var array{total_orders: int, active_orders: int, total_spent: float} $summary
+ * @var array{total_orders: int, active_orders: int, clearable_orders: int, total_spent: float} $summary
  * @var string $accountName
+ * @var bool $canClearHistory
  */
 
+use App\Helpers\Auth;
 use App\Helpers\Sanitizer;
 use App\Models\Order;
+
+$canClearHistory = $canClearHistory ?? false;
+$clearableOrderCount = (int) $summary['clearable_orders'];
 
 $formatWhen = static function (mixed $value, string $format = 'j M Y, g:i A'): string {
     if (!is_string($value) || trim($value) === '') {
@@ -24,17 +29,28 @@ $formatWhen = static function (mixed $value, string $format = 'j M Y, g:i A'): s
     <header class="page-head">
         <div>
             <p class="eyebrow">
-                <span class="eyebrow__dot" aria-hidden="true"></span>
                 Order history
             </p>
             <h1>Your receipts</h1>
             <p class="page-head__lede">
-                Receipts for <?= e($accountName) ?>. Every pre-order you place is kept here with its kitchen status, collection time
-                and the exact prices you paid.
+                Receipts for <?= e($accountName) ?>. Active orders remain here until completed; completed and cancelled
+                orders can be cleared from this history.
             </p>
         </div>
         <div class="page-head__actions">
-            <a class="btn btn--primary" href="<?= e(url('menu')) ?>">Order lunch</a>
+            <?php if ($canClearHistory && $clearableOrderCount > 0): ?>
+                <form
+                    method="post"
+                    action="<?= e(url('orders/history/clear')) ?>"
+                    onsubmit="return confirm('Clear completed and cancelled orders from your history? Active orders will remain.');"
+                >
+                    <?= Sanitizer::csrfField() ?>
+                    <button class="btn btn--danger" type="submit">Clear history</button>
+                </form>
+            <?php endif; ?>
+            <?php if (Auth::canOrder()): ?>
+                <a class="btn btn--primary" href="<?= e(url('menu')) ?>">Order lunch</a>
+            <?php endif; ?>
         </div>
     </header>
 
@@ -58,10 +74,13 @@ $formatWhen = static function (mixed $value, string $format = 'j M Y, g:i A'): s
             <span class="history-empty__icon" aria-hidden="true">&#129379;</span>
             <h2 id="history-empty-heading">No orders yet</h2>
             <p class="muted">
-                When you place your first pre-order it will appear here with a receipt you
-                can open any time.
+                <?= Auth::canOrder()
+                    ? 'When you place your first pre-order it will appear here with a receipt you can open any time.'
+                    : 'There are no orders in this account history.' ?>
             </p>
-            <a class="btn btn--primary" href="<?= e(url('menu')) ?>">Browse today&rsquo;s menu</a>
+            <?php if (Auth::canOrder()): ?>
+                <a class="btn btn--primary" href="<?= e(url('menu')) ?>">Browse today&rsquo;s menu</a>
+            <?php endif; ?>
         </section>
     <?php else: ?>
         <section class="panel" aria-labelledby="history-table-heading">

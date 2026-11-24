@@ -227,7 +227,7 @@ $renderFields = static function (?array $item) use ($field, $errorFor, $selected
 <div class="container admin-shell">
     <header class="page-head admin-head">
         <div>
-            <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> Menu management</p>
+            <p class="eyebrow"> Menu management</p>
             <h1>Menu items</h1>
             <p class="page-head__lede">
                 Publish dishes, set today&rsquo;s stock and organise the categories students browse.

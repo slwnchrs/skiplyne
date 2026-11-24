@@ -726,6 +726,28 @@ final class Order
     }
 
     /**
+     * Remove completed and cancelled orders from one user's history.
+     *
+     * Active orders stay in the kitchen queue and retain their stock
+     * reservations.
+     */
+    public function clearHistoryForUser(int $userId): int
+    {
+        $statement = $this->db()->prepare(
+            'DELETE FROM orders
+             WHERE user_id = :user_id
+               AND status IN (:completed, :cancelled)'
+        );
+        $statement->execute([
+            'user_id' => $userId,
+            'completed' => self::STATUS_COMPLETED,
+            'cancelled' => self::STATUS_CANCELLED,
+        ]);
+
+        return $statement->rowCount();
+    }
+
+    /**
      * Find one order and its line items, scoped to its owner.
      *
      * The user id is part of the WHERE clause so a guessed order id can never
@@ -827,13 +849,14 @@ final class Order
     /**
      * Aggregate figures for the history header.
      *
-     * @return array{total_orders: int, active_orders: int, total_spent: float}
+     * @return array{total_orders: int, active_orders: int, clearable_orders: int, total_spent: float}
      */
     public function summaryForUser(int $userId): array
     {
         $statement = $this->db()->prepare(
             'SELECT COUNT(*) AS total_orders,
                     COALESCE(SUM(CASE WHEN status IN (:pending, :preparing, :ready) THEN 1 ELSE 0 END), 0) AS active_orders,
+                    COALESCE(SUM(CASE WHEN status IN (:completed, :cancelled_count) THEN 1 ELSE 0 END), 0) AS clearable_orders,
                     COALESCE(SUM(CASE WHEN status <> :cancelled THEN total_amount ELSE 0 END), 0) AS total_spent
              FROM orders
              WHERE user_id = :user_id'
@@ -842,6 +865,8 @@ final class Order
             'pending' => self::STATUS_PENDING,
             'preparing' => self::STATUS_PREPARING,
             'ready' => self::STATUS_READY,
+            'completed' => self::STATUS_COMPLETED,
+            'cancelled_count' => self::STATUS_CANCELLED,
             'cancelled' => self::STATUS_CANCELLED,
             'user_id' => $userId,
         ]);
@@ -851,6 +876,7 @@ final class Order
         return [
             'total_orders' => (int) ($row['total_orders'] ?? 0),
             'active_orders' => (int) ($row['active_orders'] ?? 0),
+            'clearable_orders' => (int) ($row['clearable_orders'] ?? 0),
             'total_spent' => round((float) ($row['total_spent'] ?? 0), 2),
         ];
     }

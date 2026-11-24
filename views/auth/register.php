@@ -44,7 +44,7 @@ $old = $old ?? [];
                     value="<?= e($old['full_name'] ?? '') ?>"
                     autocomplete="name"
                     maxlength="120"
-                    placeholder="e.g. Ada Okafor"
+                    placeholder="e.g. John Kenneth Reside"
                     required
                     <?= isset($errors['full_name']) ? 'aria-invalid="true" aria-describedby="full_name-error"' : '' ?>
                 >

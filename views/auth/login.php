@@ -82,13 +82,5 @@ $old = $old ?? [];
         <p class="auth-switch">
             New to SkipLyne? <a href="<?= e(url('register')) ?>">Create an account</a>
         </p>
-
-        <?php if ((string) config('app.env', 'production') !== 'production'): ?>
-            <aside class="auth-demo" aria-label="Demo accounts">
-                <p class="auth-demo__title">Demo accounts (after running seeds.sql)</p>
-                <p><code>student@skipline.test</code> &middot; <code>staff@skipline.test</code> &middot; <code>admin@skipline.test</code></p>
-                <p>Password: <code>SkipLyne#2026</code></p>
-            </aside>
-        <?php endif; ?>
     </section>
 </div>

@@ -12,6 +12,7 @@ use App\Helpers\Request;
 use App\Helpers\Response;
 use App\Helpers\Sanitizer;
 use App\Helpers\View;
+use App\Models\MenuItem;
 use App\Models\User;
 use PDOException;
 use Throwable;
@@ -29,10 +30,12 @@ final class AuthController
     private const THROTTLE_KEY = '_login_throttle';
 
     private User $users;
+    private MenuItem $items;
 
-    public function __construct(?User $users = null)
+    public function __construct(?User $users = null, ?MenuItem $items = null)
     {
         $this->users = $users ?? new User();
+        $this->items = $items ?? new MenuItem();
     }
 
     /** Show the sign-in form, or bounce authenticated users home. */
@@ -240,6 +243,7 @@ final class AuthController
         return View::page('auth.account', [
             'user' => $user,
             'roleLabel' => User::roleLabel((string) $user['role']),
+            'menuItems' => (string) $user['role'] === User::ROLE_STAFF ? $this->items->catalog() : [],
         ], [
             'title' => 'Your account',
             'body_class' => 'page-account',
