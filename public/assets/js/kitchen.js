@@ -301,13 +301,7 @@
 
         var url = card.getAttribute('data-status-url');
         var status = button.getAttribute('data-status');
-        var confirmMessage = button.getAttribute('data-confirm');
-
         if (!url || !status) {
-            return;
-        }
-
-        if (confirmMessage && !window.confirm(confirmMessage)) {
             return;
         }
 

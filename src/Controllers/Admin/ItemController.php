@@ -43,7 +43,10 @@ final class ItemController
     /** Show the catalogue with the create form focused (same page). */
     public function create(Request $request): Response
     {
-        return $this->renderIndex($request, $this->blankForm());
+        $form = $this->blankForm();
+        $form['open'] = true;
+
+        return $this->renderIndex($request, $form);
     }
 
     /** Show the catalogue with an existing item loaded into the form. */
@@ -72,6 +75,7 @@ final class ItemController
                 'item' => null,
                 'errors' => $errors,
                 'old' => $data,
+                'open' => true,
             ], 422);
         }
 
@@ -83,6 +87,7 @@ final class ItemController
                 'item' => null,
                 'errors' => ['image' => $upload['error']],
                 'old' => $data,
+                'open' => true,
             ], 422);
         }
 
@@ -98,6 +103,7 @@ final class ItemController
                 'item' => null,
                 'errors' => ['form' => $exception->getMessage()],
                 'old' => $data,
+                'open' => true,
             ], 422);
         } catch (Throwable $exception) {
             $this->deleteImage($upload['path']);
@@ -108,6 +114,7 @@ final class ItemController
                 'item' => null,
                 'errors' => ['form' => 'The item could not be saved right now. Please try again.'],
                 'old' => $data,
+                'open' => true,
             ], 500);
         }
 
@@ -608,6 +615,7 @@ final class ItemController
             'item' => null,
             'errors' => [],
             'old' => [],
+            'open' => false,
         ];
     }
 }

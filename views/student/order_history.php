@@ -4,6 +4,7 @@
  *
  * @var list<array<string, mixed>> $orders
  * @var array{total_orders: int, active_orders: int, total_spent: float} $summary
+ * @var string $accountName
  */
 
 use App\Models\Order;
@@ -27,7 +28,7 @@ $formatWhen = static function (mixed $value, string $format = 'j M Y, g:i A'): s
             </p>
             <h1>Your receipts</h1>
             <p class="page-head__lede">
-                Every pre-order you place is kept here with its kitchen status, collection time
+                Receipts for <?= e($accountName) ?>. Every pre-order you place is kept here with its kitchen status, collection time
                 and the exact prices you paid.
             </p>
         </div>

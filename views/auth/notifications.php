@@ -2,13 +2,13 @@
 /**
  * Signed-in user's notification inbox.
  *
- * The controller loads the updates and then wipes them, so this page is a
- * "what happened since I last checked" feed rather than a permanent log.
+ * Updates remain here until the signed-in account marks them read.
  *
  * @var list<array<string, mixed>> $notifications
  */
 
 use App\Helpers\Auth;
+use App\Helpers\Sanitizer;
 
 $formatWhen = static function (mixed $value): string {
     if (!is_string($value) || trim($value) === '') {
@@ -32,8 +32,7 @@ $typeMeta = [
             <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> Your inbox</p>
             <h1>Notifications</h1>
             <p class="page-head__lede">
-                Every recent update in one place. Opening this page clears the list,
-                so next time you only see what happened since your last visit.
+                Every update for this account remains visible until you mark it read.
             </p>
         </div>
     </header>
@@ -44,9 +43,17 @@ $typeMeta = [
                 <p class="panel__eyebrow">Latest activity</p>
                 <h2 id="notifications-heading">All updates</h2>
             </div>
-            <span class="badge badge--neutral">
-                <?= e((string) count($notifications)) ?> update<?= count($notifications) === 1 ? '' : 's' ?>
-            </span>
+            <div class="panel__head-actions">
+                <?php if ($notifications !== []): ?>
+                    <form method="post" action="<?= e(url('notifications/read')) ?>">
+                        <?= Sanitizer::csrfField() ?>
+                        <button type="submit" class="btn btn--ghost btn--sm">Mark all read</button>
+                    </form>
+                <?php endif; ?>
+                <span class="badge badge--neutral">
+                    <?= e((string) count($notifications)) ?> update<?= count($notifications) === 1 ? '' : 's' ?>
+                </span>
+            </div>
         </div>
 
         <?php if ($notifications === []): ?>
@@ -61,7 +68,7 @@ $typeMeta = [
                     $type = (string) ($notification['type'] ?? 'update');
                     $meta = $typeMeta[$type] ?? $typeMeta['update'];
                     ?>
-                    <li class="notification-item notification-item--<?= e($type) ?>">
+                    <li class="notification-item notification-item--<?= e($type) ?><?= !empty($notification['is_read']) ? ' is-read' : '' ?>">
                         <span class="notification-item__icon" aria-hidden="true"><?= $meta['icon'] ?></span>
                         <div class="notification-item__body">
                             <p class="notification-item__title"><?= e((string) $notification['title']) ?></p>
@@ -71,6 +78,12 @@ $typeMeta = [
                             <p class="notification-item__time"><?= e($formatWhen($notification['created_at'] ?? null)) ?></p>
                         </div>
                         <span class="badge <?= e($meta['badge']) ?>"><?= e($meta['label']) ?></span>
+                        <?php if (empty($notification['is_read'])): ?>
+                            <form method="post" action="<?= e(url('notifications/' . $notification['id'] . '/read')) ?>">
+                                <?= Sanitizer::csrfField() ?>
+                                <button type="submit" class="btn btn--ghost btn--sm">Mark read</button>
+                            </form>
+                        <?php endif; ?>
                     </li>
                 <?php endforeach; ?>
             </ul>

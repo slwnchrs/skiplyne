@@ -277,6 +277,8 @@ $router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::cla
  | it, so the bell badge in the header goes back to zero.
  */
 $router->get('/notifications', [NotificationController::class, 'index'], [AuthMiddleware::class]);
+$router->post('/notifications/read', [NotificationController::class, 'markAllRead'], [AuthMiddleware::class]);
+$router->post('/notifications/{id}/read', [NotificationController::class, 'markRead'], [AuthMiddleware::class]);
 
 /*
 |--------------------------------------------------------------------------

@@ -12,6 +12,7 @@
  * @var int    $maxItems
  * @var string $storageKey
  * @var string $today
+ * @var bool   $shiftActive
  */
 
 use App\Helpers\Sanitizer;
@@ -28,6 +29,13 @@ $configJson = json_encode(
     JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
 ) ?: '{}';
 ?>
+<?php if (!$shiftActive): ?>
+    <div class="container">
+        <div class="alert alert--warning" role="status">
+            The staff are about to start their shifts. You may still place this order; it will be prepared as soon as the kitchen opens.
+        </div>
+    </div>
+<?php endif; ?>
 <div class="container">
     <header class="page-head">
         <div>
@@ -137,7 +145,6 @@ $configJson = json_encode(
                 action="<?= e(url('orders')) ?>"
                 class="cart-form"
                 data-cart-form
-                onsubmit="return confirm('Place this pre-order? Your items will be reserved and the kitchen will be notified.');"
             >
                 <?= Sanitizer::csrfField() ?>
 

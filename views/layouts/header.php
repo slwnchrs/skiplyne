@@ -19,10 +19,13 @@ $pageClass = $pageClass ?? '';
 $pageStyles = $pageStyles ?? [];
 $currentUser = Auth::user();
 $notificationCount = 0;
+$notifications = [];
 
 if ($currentUser !== null) {
     try {
-        $notificationCount = (new Notification())->countForUser((int) $currentUser['id']);
+        $notificationModel = new Notification();
+        $notificationCount = $notificationModel->countForUser((int) $currentUser['id']);
+        $notifications = $notificationModel->forUser((int) $currentUser['id'], 100);
     } catch (Throwable) {
         // A missing inbox table must never break page rendering.
         $notificationCount = 0;
@@ -84,16 +87,53 @@ $isKitchenQueue = $pageClass === 'page-kitchen';
                     <a class="site-nav__link" href="<?= e(url('account')) ?>">Account</a>
                 <?php endif; ?>
 
-                <a
-                    class="site-nav__link site-nav__notifications<?= $title === 'Notifications' ? ' is-active' : '' ?>"
-                    href="<?= e(url('notifications')) ?>"
-                    aria-label="Notifications<?= $notificationCount > 0 ? ' (' . $notificationCount . ' new)' : '' ?>"
-                >
-                    <span aria-hidden="true">&#128276;</span>
-                    <span class="notification-badge" <?= $notificationCount > 0 ? '' : 'hidden' ?>>
-                        <?= e((string) min($notificationCount, 99)) ?><?= $notificationCount > 99 ? '+' : '' ?>
-                    </span>
-                </a>
+                <details class="notification-dropdown">
+                    <summary
+                        class="site-nav__link site-nav__notifications"
+                        aria-label="Notifications<?= $notificationCount > 0 ? ' (' . $notificationCount . ' unread)' : '' ?>"
+                    >
+                        <span aria-hidden="true">&#128276;</span>
+                        <span class="notification-badge" <?= $notificationCount > 0 ? '' : 'hidden' ?>>
+                            <?= e((string) min($notificationCount, 99)) ?><?= $notificationCount > 99 ? '+' : '' ?>
+                        </span>
+                    </summary>
+                    <div class="notification-dropdown__panel">
+                        <div class="notification-dropdown__head">
+                            <strong>Notifications</strong>
+                            <?php if ($notifications !== []): ?>
+                                <form method="post" action="<?= e(url('notifications/read')) ?>">
+                                    <?= Sanitizer::csrfField() ?>
+                                    <button type="submit" class="btn btn--ghost btn--sm" <?= $notificationCount === 0 ? 'disabled' : '' ?>>Mark all read</button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                        <?php if ($notifications === []): ?>
+                            <p class="notification-dropdown__empty">You&rsquo;re all caught up.</p>
+                        <?php else: ?>
+                            <div class="notification-dropdown__list">
+                                <?php foreach ($notifications as $notification): ?>
+                                    <article class="notification-dropdown__item<?= !empty($notification['is_read']) ? ' is-read' : '' ?>">
+                                        <div>
+                                            <strong><?= e((string) $notification['title']) ?></strong>
+                                            <?php if ((string) ($notification['message'] ?? '') !== ''): ?>
+                                                <p><?= e((string) $notification['message']) ?></p>
+                                            <?php endif; ?>
+                                        </div>
+                                        <?php if (empty($notification['is_read'])): ?>
+                                            <form method="post" action="<?= e(url('notifications/' . $notification['id'] . '/read')) ?>">
+                                                <?= Sanitizer::csrfField() ?>
+                                                <button type="submit" class="notification-read-button">Mark read</button>
+                                            </form>
+                                        <?php else: ?>
+                                            <span class="notification-read-label">Read</span>
+                                        <?php endif; ?>
+                                    </article>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                        <a class="notification-dropdown__view-all" href="<?= e(url('notifications')) ?>">View notification history</a>
+                    </div>
+                </details>
 
                 <form method="post" action="<?= e(url('logout')) ?>" class="site-nav__logout">
                     <?= Sanitizer::csrfField() ?>

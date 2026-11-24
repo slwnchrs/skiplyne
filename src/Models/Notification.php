@@ -13,9 +13,8 @@ use Throwable;
  * Per-account notification inbox.
  *
  * Updates are queued here as they happen (new pre-orders and order status
- * changes). The header bell shows how many are waiting and the /notifications
- * page lists them once, wiping the list on view so the inbox stays a running
- * "what happened since I last checked" feed instead of an ever-growing log.
+ * changes). The header bell shows unread waiting updates and the dropdown
+ * keeps the account's history until notifications are explicitly marked read.
  */
 final class Notification
 {
@@ -42,7 +41,7 @@ final class Notification
         }
 
         $statement = $this->db()->prepare(
-            'SELECT id, user_id, type, title, message, created_at
+            'SELECT id, user_id, type, title, message, is_read, created_at
              FROM notifications
              WHERE user_id = :user_id
              ORDER BY created_at DESC, id DESC
@@ -60,6 +59,7 @@ final class Notification
                 'type' => (string) $row['type'],
                 'title' => (string) $row['title'],
                 'message' => (string) ($row['message'] ?? ''),
+                'is_read' => (bool) $row['is_read'],
                 'created_at' => (string) $row['created_at'],
             ];
         }
@@ -67,7 +67,7 @@ final class Notification
         return $rows;
     }
 
-    /** Number of unread (not yet viewed) notifications for the bell badge. */
+    /** Number of unread notifications for the bell badge. */
     public function countForUser(int $userId): int
     {
         if ($userId < 1) {
@@ -75,28 +75,45 @@ final class Notification
         }
 
         $statement = $this->db()->prepare(
-            'SELECT COUNT(*) FROM notifications WHERE user_id = :user_id'
+            'SELECT COUNT(*) FROM notifications WHERE user_id = :user_id AND is_read = 0'
         );
         $statement->execute(['user_id' => $userId]);
 
         return (int) $statement->fetchColumn();
     }
 
-    /**
-     * Wipe one account's inbox. Called when the notification page is viewed.
-     *
-     * @return int Number of rows removed.
-     */
-    public function clearForUser(int $userId): int
+    /** Mark every update for one account as read. */
+    public function markAllReadForUser(int $userId): int
     {
         if ($userId < 1) {
             return 0;
         }
 
-        $statement = $this->db()->prepare('DELETE FROM notifications WHERE user_id = :user_id');
+        $statement = $this->db()->prepare(
+            'UPDATE notifications SET is_read = 1 WHERE user_id = :user_id AND is_read = 0'
+        );
         $statement->execute(['user_id' => $userId]);
 
         return $statement->rowCount();
+    }
+
+    /** Mark one notification as read only when it belongs to this account. */
+    public function markReadForUser(int $notificationId, int $userId): bool
+    {
+        if ($notificationId < 1 || $userId < 1) {
+            return false;
+        }
+
+        $statement = $this->db()->prepare(
+            'UPDATE notifications SET is_read = 1
+             WHERE id = :id AND user_id = :user_id'
+        );
+        $statement->execute([
+            'id' => $notificationId,
+            'user_id' => $userId,
+        ]);
+
+        return $statement->rowCount() > 0;
     }
 
     /** Queue one notification for a single account (never throws). */

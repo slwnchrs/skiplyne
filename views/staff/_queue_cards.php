@@ -105,7 +105,6 @@ $formatTime = static function (mixed $value): string {
                         class="btn kitchen-action <?= e($class) ?>"
                         data-order-action
                         data-status="<?= e($target) ?>"
-                        <?= $confirm === null ? '' : 'data-confirm="' . e($confirm) . '"' ?>
                     >
                         <?= e($label) ?>
                     </button>

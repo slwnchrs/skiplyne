@@ -178,7 +178,6 @@ $qrUrl = $qrImage !== null && $qrImage !== '' ? media_url($qrImage) : null;
                     method="post"
                     action="<?= e(url('admin/qr/remove')) ?>"
                     class="admin-qr-remove"
-                    onsubmit="return confirm('Remove the cashless payment QR? Customers will no longer see it at checkout.');"
                 >
                     <?= Sanitizer::csrfField() ?>
                     <button class="btn btn--ghost btn--sm btn--block" type="submit">Remove QR</button>

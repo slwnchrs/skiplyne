@@ -583,6 +583,115 @@
     display: none;
 }
 
+.notification-dropdown {
+    position: relative;
+}
+
+.notification-dropdown > summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.notification-dropdown > summary::-webkit-details-marker {
+    display: none;
+}
+
+.notification-dropdown__panel {
+    position: absolute;
+    z-index: 50;
+    top: calc(100% + .75rem);
+    right: 0;
+    width: min(23rem, calc(100vw - 2rem));
+    overflow: hidden;
+    border: 1px solid #fed7aa;
+    border-radius: .9rem;
+    background: #fff;
+    box-shadow: 0 18px 45px rgba(67, 20, 7, .16);
+}
+
+.notification-dropdown__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .75rem .85rem;
+    border-bottom: 1px solid #ffedd5;
+}
+
+.notification-dropdown__head form {
+    margin: 0;
+}
+
+.notification-dropdown__list {
+    max-height: 18rem;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+
+.notification-dropdown__list::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+}
+
+.notification-dropdown__item {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: .65rem;
+    align-items: start;
+    padding: .75rem .85rem;
+    border-bottom: 1px solid #ffedd5;
+}
+
+.notification-dropdown__item.is-read {
+    background: #fafaf9;
+    opacity: .72;
+}
+
+.notification-dropdown__item strong {
+    color: #431407;
+    font-size: .88rem;
+}
+
+.notification-dropdown__item p {
+    margin: .2rem 0 0;
+    color: #7c2d12;
+    font-size: .82rem;
+}
+
+.notification-read-button,
+.notification-read-label {
+    border: 0;
+    background: transparent;
+    color: #c2410c;
+    font-size: .75rem;
+    font-weight: 800;
+}
+
+.notification-read-button {
+    cursor: pointer;
+}
+
+.notification-read-label {
+    color: var(--muted);
+}
+
+.notification-dropdown__empty {
+    margin: 0;
+    padding: 1.25rem;
+    color: var(--muted);
+    text-align: center;
+}
+
+.notification-dropdown__view-all {
+    display: block;
+    padding: .75rem;
+    border-top: 1px solid #ffedd5;
+    color: #c2410c;
+    font-size: .82rem;
+    font-weight: 800;
+    text-align: center;
+}
+
 .notifications-shell {
     padding-block: 2rem 3rem;
 }

@@ -15,6 +15,7 @@ use App\Helpers\View;
 use App\Models\MenuItem;
 use App\Models\Notification;
 use App\Models\Order;
+use App\Models\ServiceShift;
 use App\Models\User;
 use InvalidArgumentException;
 use Throwable;
@@ -32,12 +33,14 @@ final class OrderController
     private Order $orders;
     private MenuItem $items;
     private Notification $notifications;
+    private ServiceShift $shifts;
 
-    public function __construct(?Order $orders = null, ?MenuItem $items = null, ?Notification $notifications = null)
+    public function __construct(?Order $orders = null, ?MenuItem $items = null, ?Notification $notifications = null, ?ServiceShift $shifts = null)
     {
         $this->orders = $orders ?? new Order();
         $this->items = $items ?? new MenuItem();
         $this->notifications = $notifications ?? new Notification();
+        $this->shifts = $shifts ?? new ServiceShift();
     }
 
     /**
@@ -74,6 +77,7 @@ final class OrderController
             'maxItems' => max(1, (int) config('app.canteen.max_items_per_order', 20)),
             'storageKey' => Order::cartStorageKey((int) Auth::id()),
             'today' => $today,
+            'shiftActive' => ServiceShift::isActive($this->shifts->forDate($today)),
         ], [
             'title' => 'Your cart',
             'body_class' => 'page-cart',
@@ -123,7 +127,11 @@ final class OrderController
             Notification::TYPE_STAFF
         );
 
-        Flash::success('Order ' . $order['order_number'] . ' is confirmed. We will have it ready for pickup.');
+        $shiftActive = ServiceShift::isActive($this->shifts->forDate(date('Y-m-d')));
+        $message = $shiftActive
+            ? 'Order ' . $order['order_number'] . ' is confirmed. We will have it ready for pickup.'
+            : 'Order ' . $order['order_number'] . ' is confirmed. The staff are about to start their shifts, and the kitchen will prepare it when service opens.';
+        Flash::success($message);
 
         return Response::redirect('/orders/' . $order['id'] . '?new=1');
     }
@@ -136,10 +144,13 @@ final class OrderController
         return View::page('student.order_history', [
             'orders' => $this->orders->forUser($userId),
             'summary' => $this->orders->summaryForUser($userId),
+            'accountName' => (string) (Auth::name() ?? 'My account'),
         ], [
             'title' => 'Your orders',
             'body_class' => 'page-orders',
-        ]);
+        ])
+            ->withHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate')
+            ->withHeader('Vary', 'Cookie');
     }
 
     /**
@@ -164,12 +175,15 @@ final class OrderController
         return View::page('student.order_status', [
             'order' => $order,
             'isNew' => Sanitizer::bool($request->query('new', '0')),
+            'accountName' => (string) (Auth::name() ?? 'My account'),
         ], [
             // Keep the History tab highlighted while a receipt is open.
             'title' => 'Order ' . $order['order_number'],
             'body_class' => 'page-orders',
             'scripts' => ['order_polling.js'],
-        ]);
+        ])
+            ->withHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate')
+            ->withHeader('Vary', 'Cookie');
     }
 
     /**
@@ -196,7 +210,10 @@ final class OrderController
         return Response::json([
             'order' => $order,
             'polled_at' => date('c'),
-        ], 200, ['Cache-Control' => 'no-store, no-cache, must-revalidate']);
+        ], 200, [
+            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
+            'Vary' => 'Cookie',
+        ]);
     }
 
     /**

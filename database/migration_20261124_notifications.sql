@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS notifications (
     type        VARCHAR(32) NOT NULL DEFAULT 'update',
     title       VARCHAR(150) NOT NULL,
     message     VARCHAR(500) NULL DEFAULT NULL,
+    is_read     TINYINT(1) NOT NULL DEFAULT 0,
     created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_notifications_user (user_id, created_at),
@@ -26,3 +27,7 @@ CREATE TABLE IF NOT EXISTS notifications (
         FOREIGN KEY (user_id) REFERENCES users (id)
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE notifications
+    ADD COLUMN is_read TINYINT(1) NOT NULL DEFAULT 0 AFTER message,
+    ADD INDEX idx_notifications_user_read (user_id, is_read, created_at);

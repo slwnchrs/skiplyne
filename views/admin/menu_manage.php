@@ -57,7 +57,7 @@ $categoryAction = is_array($categoryForm)
 
 /* Create forms start collapsed; a plus button reveals them. Validation
    failures and "edit category" requests reopen the relevant form. */
-$keepFormOpen = $errors !== [];
+$keepFormOpen = $errors !== [] || (bool) ($form['open'] ?? false);
 $categoryFormOpen = is_array($categoryForm) || (bool) ($showCategoryForm ?? false);
 
 /**
@@ -397,7 +397,11 @@ $renderFields = static function (?array $item) use ($field, $errorFor, $selected
                                                 Edit
                                             </button>
 
-                                            <form method="post" action="<?= e(url('admin/menu/' . $item['id'] . '/toggle')) ?>">
+                                            <form
+                                                method="post"
+                                                action="<?= e(url('admin/menu/' . $item['id'] . '/toggle')) ?>"
+                                                <?= $item['is_active'] ? 'onsubmit="return confirm(\'Archive this menu item? It will be hidden from the customer menu.\');"' : '' ?>
+                                            >
                                                 <?= Sanitizer::csrfField() ?>
                                                 <button class="btn btn--ghost btn--sm" type="submit">
                                                     <?= $item['is_active'] ? 'Archive' : 'Restore' ?>

@@ -58,7 +58,6 @@ $formatWhen = static function (mixed $value): string {
                 <form
                     method="post"
                     action="<?= e(url('staff/shift/end')) ?>"
-                    onsubmit="return confirm('End your shift? Kitchen order processing will stop until you start again.');"
                 >
                     <?= Sanitizer::csrfField() ?>
                     <button class="btn btn--ghost btn--sm" type="submit">End shift</button>

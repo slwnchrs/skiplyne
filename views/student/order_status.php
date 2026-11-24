@@ -4,6 +4,7 @@
  *
  * @var array<string, mixed> $order
  * @var bool                 $isNew
+ * @var string               $accountName
  */
 
 use App\Models\Order;
@@ -159,6 +160,10 @@ $items = is_array($order['items'] ?? null) ? $order['items'] : [];
             <h2 id="order-facts-heading">Payment &amp; notes</h2>
 
             <dl class="order-facts__list">
+                <div>
+                    <dt>Receipt account</dt>
+                    <dd><?= e($accountName) ?></dd>
+                </div>
                 <div>
                     <dt>Mode of payment</dt>
                     <dd><?= e(($order['payment_method'] ?? 'cash') === 'cashless' ? 'Cashless (QR)' : 'Cash at the counter') ?></dd>
