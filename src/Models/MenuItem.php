@@ -69,6 +69,38 @@ final class MenuItem
     }
 
     /**
+     * IDs of the most frequently ordered active items, ranked by order count.
+     *
+     * Cancelled orders are excluded so cancelled tickets do not make an item
+     * appear popular.
+     *
+     * @return list<int>
+     */
+    public function mostOrderedIds(int $limit = 5): array
+    {
+        $statement = $this->db()->prepare(
+            'SELECT oi.menu_item_id
+             FROM order_items oi
+             INNER JOIN orders o ON o.id = oi.order_id
+             INNER JOIN menu_items mi ON mi.id = oi.menu_item_id AND mi.is_active = 1
+             LEFT JOIN categories c ON c.id = mi.category_id
+             WHERE o.status <> :cancelled
+               AND (c.id IS NULL OR c.is_active = 1)
+             GROUP BY oi.menu_item_id, mi.name
+             ORDER BY COUNT(DISTINCT o.id) DESC, SUM(oi.quantity) DESC, mi.name ASC
+             LIMIT :limit'
+        );
+        $statement->bindValue('cancelled', Order::STATUS_CANCELLED);
+        $statement->bindValue('limit', max(1, min(20, $limit)), PDO::PARAM_INT);
+        $statement->execute();
+
+        return array_map(
+            static fn (array $row): int => (int) $row['menu_item_id'],
+            $statement->fetchAll()
+        );
+    }
+
+    /**
      * Admin catalogue: every item (active or archived) with its stock fields.
      *
      * @return list<array<string, mixed>>

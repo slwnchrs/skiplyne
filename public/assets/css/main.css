@@ -3466,6 +3466,109 @@ textarea.input {
     font-size: 0.8rem;
 }
 
+.staff-stock-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 0.9rem;
+}
+
+.staff-stock-mode {
+    margin: -0.35rem 0 0.75rem;
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+
+.staff-stock-controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 0.65rem;
+    align-items: end;
+    margin-bottom: 0.75rem;
+    padding: 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+}
+
+.staff-stock-controls[hidden],
+.staff-stock-item[hidden],
+.staff-stock-empty[hidden] {
+    display: none;
+}
+
+.staff-stock-controls .form-field {
+    margin: 0;
+}
+
+.staff-stock-count {
+    margin: 0 0 0.55rem;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 650;
+}
+
+.staff-stock-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 0.55rem;
+    max-height: 31rem;
+    margin: 0;
+    padding: 0 0.3rem 0 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+}
+
+.staff-stock-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.8rem 0.85rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+}
+
+.staff-stock-item__details {
+    min-width: 0;
+}
+
+.staff-stock-item__details strong,
+.staff-stock-item__details span {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.staff-stock-item__details strong {
+    font-size: 0.88rem;
+}
+
+.staff-stock-item__details span {
+    margin-top: 0.12rem;
+    color: var(--muted);
+    font-size: 0.76rem;
+}
+
+.staff-stock-item__badges {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.3rem;
+}
+
+.staff-stock-empty {
+    margin: 0;
+    padding: 1rem;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius);
+    color: var(--muted);
+    text-align: center;
+}
+
 .security-list {
     display: grid;
     gap: 0.5rem;

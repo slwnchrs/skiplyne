@@ -5,12 +5,15 @@
  * @var array<string, mixed> $user
  * @var string               $roleLabel
  * @var list<array<string, mixed>> $menuItems
+ * @var list<int> $popularItemIds
  */
 
 use App\Helpers\Sanitizer;
 use App\Models\MenuItem;
 
 $menuItems = $menuItems ?? [];
+$popularItemIds = $popularItemIds ?? [];
+$popularItems = array_fill_keys($popularItemIds, true);
 $firstName = strtok((string) $user['full_name'], ' ') ?: (string) $user['full_name'];
 $lastLogin = !empty($user['last_login_at'])
     ? date('j M Y, H:i', strtotime((string) $user['last_login_at']))
@@ -18,6 +21,27 @@ $lastLogin = !empty($user['last_login_at'])
 $memberSince = !empty($user['created_at'])
     ? date('j M Y', strtotime((string) $user['created_at']))
     : 'Today';
+$stockCategories = [];
+$popularItemCount = 0;
+$stockCounts = [
+    MenuItem::STOCK_AVAILABLE => 0,
+    MenuItem::STOCK_LOW => 0,
+    MenuItem::STOCK_OUT => 0,
+    MenuItem::STOCK_UNAVAILABLE => 0,
+];
+
+foreach ($menuItems as $item) {
+    $categorySlug = (string) ($item['category_slug'] ?? '');
+    $categoryKey = $categorySlug !== '' ? $categorySlug : '__uncategorized';
+    $stockCategories[$categoryKey] = (string) ($item['category_name'] ?? 'Uncategorised');
+    $stockCounts[(string) $item['stock_state']]++;
+
+    if (isset($popularItems[(int) $item['id']])) {
+        $popularItemCount++;
+    }
+}
+
+asort($stockCategories, SORT_NATURAL | SORT_FLAG_CASE);
 
 $nextSteps = match ((string) $user['role']) {
     'admin' => [
@@ -74,7 +98,11 @@ $nextSteps = match ((string) $user['role']) {
         </dl>
 
         <div class="account-grid">
-            <section class="panel" aria-labelledby="<?= (string) $user['role'] === 'staff' ? 'stock-heading' : 'next-heading' ?>">
+            <section
+                class="panel"
+                aria-labelledby="<?= (string) $user['role'] === 'staff' ? 'stock-heading' : 'next-heading' ?>"
+                <?= (string) $user['role'] === 'staff' ? 'data-staff-stock' : '' ?>
+            >
                 <div class="panel__head">
                     <div>
                         <?php if ((string) $user['role'] === 'staff'): ?>
@@ -91,7 +119,58 @@ $nextSteps = match ((string) $user['role']) {
                     <?php if ($menuItems === []): ?>
                         <p class="muted">There are no active menu items right now.</p>
                     <?php else: ?>
-                        <ul class="next-steps">
+                        <div class="staff-stock-summary" aria-label="Stock status summary">
+                            <span class="badge badge--success">Available <?= e((string) $stockCounts[MenuItem::STOCK_AVAILABLE]) ?></span>
+                            <span class="badge badge--warning">Low <?= e((string) $stockCounts[MenuItem::STOCK_LOW]) ?></span>
+                            <span class="badge badge--danger">Sold out <?= e((string) $stockCounts[MenuItem::STOCK_OUT]) ?></span>
+                            <span class="badge badge--neutral">Not stocked <?= e((string) $stockCounts[MenuItem::STOCK_UNAVAILABLE]) ?></span>
+                        </div>
+                        <p class="staff-stock-mode" data-stock-mode aria-live="polite">
+                            <?php if ($popularItemCount > 0): ?>
+                                Showing the <?= e((string) $popularItemCount) ?> most frequently ordered item<?= $popularItemCount === 1 ? '' : 's' ?>. Search or filter to find other items.
+                            <?php else: ?>
+                                No order history to rank items yet. Showing all active items.
+                            <?php endif; ?>
+                        </p>
+
+                        <div class="staff-stock-controls" data-stock-controls hidden>
+                            <div class="form-field">
+                                <label for="stock-search">Search items</label>
+                                <input
+                                    class="input"
+                                    id="stock-search"
+                                    type="search"
+                                    placeholder="Search by item or category"
+                                    autocomplete="off"
+                                    data-stock-search
+                                >
+                            </div>
+                            <div class="form-field">
+                                <label for="stock-category">Category</label>
+                                <select class="input" id="stock-category" data-stock-category>
+                                    <option value="">All categories</option>
+                                    <?php foreach ($stockCategories as $categoryKey => $categoryName): ?>
+                                        <option value="<?= e($categoryKey) ?>"><?= e($categoryName) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="stock-status">Stock status</label>
+                                <select class="input" id="stock-status" data-stock-status>
+                                    <option value="">All statuses</option>
+                                    <option value="<?= e(MenuItem::STOCK_AVAILABLE) ?>">Available</option>
+                                    <option value="<?= e(MenuItem::STOCK_LOW) ?>">Low stock</option>
+                                    <option value="<?= e(MenuItem::STOCK_OUT) ?>">Sold out</option>
+                                    <option value="<?= e(MenuItem::STOCK_UNAVAILABLE) ?>">Not stocked</option>
+                                </select>
+                            </div>
+                            <button class="btn btn--ghost btn--sm" type="button" data-stock-reset>Reset filters</button>
+                        </div>
+
+                        <p class="staff-stock-count" data-stock-count aria-live="polite">
+                            <?= e((string) count($menuItems)) ?> active item<?= count($menuItems) === 1 ? '' : 's' ?>
+                        </p>
+                        <ul class="staff-stock-list" data-stock-list tabindex="0" aria-label="Active menu item stock">
                             <?php foreach ($menuItems as $item): ?>
                                 <?php
                                 [$stockClass, $stockText] = match ($item['stock_state']) {
@@ -100,16 +179,31 @@ $nextSteps = match ((string) $user['role']) {
                                     MenuItem::STOCK_OUT => ['badge--danger', 'Sold out'],
                                     default => ['badge--neutral', 'Not stocked'],
                                 };
+                                $categorySlug = (string) ($item['category_slug'] ?? '');
                                 ?>
-                                <li>
-                                    <div>
+                                <?php $isPopular = isset($popularItems[(int) $item['id']]); ?>
+                                <li
+                                    class="staff-stock-item"
+                                    data-stock-item
+                                    data-popular="<?= $isPopular ? '1' : '0' ?>"
+                                    data-category="<?= e($categorySlug !== '' ? $categorySlug : '__uncategorized') ?>"
+                                    data-stock-state="<?= e((string) $item['stock_state']) ?>"
+                                    data-search="<?= e(mb_strtolower((string) $item['name'] . ' ' . (string) ($item['category_name'] ?? 'Uncategorised'))) ?>"
+                                >
+                                    <div class="staff-stock-item__details">
                                         <strong><?= e((string) $item['name']) ?></strong>
                                         <span><?= e((string) ($item['category_name'] ?? 'Uncategorised')) ?></span>
                                     </div>
-                                    <span class="badge <?= e($stockClass) ?>"><?= e($stockText) ?></span>
+                                    <div class="staff-stock-item__badges">
+                                        <?php if ($isPopular): ?>
+                                            <span class="badge badge--info">Popular</span>
+                                        <?php endif; ?>
+                                        <span class="badge <?= e($stockClass) ?>"><?= e($stockText) ?></span>
+                                    </div>
                                 </li>
                             <?php endforeach; ?>
                         </ul>
+                        <p class="staff-stock-empty" data-stock-empty hidden>No items match those filters.</p>
                     <?php endif; ?>
                 <?php else: ?>
                     <ul class="next-steps">

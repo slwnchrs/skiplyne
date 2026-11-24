@@ -240,13 +240,27 @@ final class AuthController
             return Response::redirect('/login');
         }
 
+        $isKitchenStaff = (string) $user['role'] === User::ROLE_STAFF;
+        $menuItems = $isKitchenStaff ? $this->items->catalog() : [];
+        $popularItemIds = $isKitchenStaff ? $this->items->mostOrderedIds() : [];
+        $popularRanks = array_flip($popularItemIds);
+
+        if ($popularRanks !== []) {
+            usort($menuItems, static function (array $left, array $right) use ($popularRanks): int {
+                return ($popularRanks[(int) $left['id']] ?? PHP_INT_MAX)
+                    <=> ($popularRanks[(int) $right['id']] ?? PHP_INT_MAX);
+            });
+        }
+
         return View::page('auth.account', [
             'user' => $user,
             'roleLabel' => User::roleLabel((string) $user['role']),
-            'menuItems' => (string) $user['role'] === User::ROLE_STAFF ? $this->items->catalog() : [],
+            'menuItems' => $menuItems,
+            'popularItemIds' => $popularItemIds,
         ], [
             'title' => 'Your account',
             'body_class' => 'page-account',
+            'scripts' => (string) $user['role'] === User::ROLE_STAFF ? ['staff_stock.js'] : [],
         ]);
     }
 
