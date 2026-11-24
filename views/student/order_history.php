@@ -18,7 +18,7 @@ $formatWhen = static function (mixed $value, string $format = 'j M Y, g:i A'): s
     return $timestamp === false ? '—' : date($format, $timestamp);
 };
 ?>
-<div class="container" id="active-order">
+<div class="container">
     <header class="page-head">
         <div>
             <p class="eyebrow">
@@ -27,13 +27,12 @@ $formatWhen = static function (mixed $value, string $format = 'j M Y, g:i A'): s
             </p>
             <h1>Your receipts</h1>
             <p class="page-head__lede">
-                Every pre-order you place is kept here with its pickup time, kitchen status
+                Every pre-order you place is kept here with its kitchen status, collection time
                 and the exact prices you paid.
             </p>
         </div>
         <div class="page-head__actions">
             <a class="btn btn--primary" href="<?= e(url('menu')) ?>">Order lunch</a>
-            <a class="btn btn--ghost" href="<?= e(url('cart')) ?>">Open cart</a>
         </div>
     </header>
 
@@ -77,7 +76,7 @@ $formatWhen = static function (mixed $value, string $format = 'j M Y, g:i A'): s
                     <thead>
                         <tr>
                             <th scope="col">Order ID</th>
-                            <th scope="col">Pickup time</th>
+                            <th scope="col">Collected</th>
                             <th scope="col">Items</th>
                             <th scope="col">Total</th>
                             <th scope="col">Status</th>
@@ -91,7 +90,7 @@ $formatWhen = static function (mixed $value, string $format = 'j M Y, g:i A'): s
                                     <strong class="history-table__number"><?= e((string) $order['order_number']) ?></strong>
                                     <span class="history-table__date"><?= e($formatWhen($order['placed_at'] ?? null)) ?></span>
                                 </td>
-                                <td><?= e($formatWhen($order['pickup_time'] ?? null)) ?></td>
+                                <td><?= empty($order['pickup_time']) ? '<span class="muted">&mdash;</span>' : e($formatWhen($order['pickup_time'])) ?></td>
                                 <td>
                                     <?= e((string) $order['item_count']) ?>
                                     item<?= (int) $order['item_count'] === 1 ? '' : 's' ?>

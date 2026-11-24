@@ -34,7 +34,6 @@ if (PHP_SAPI === 'cli-server') {
 
 use App\Controllers\Admin\CategoryController;
 use App\Controllers\Admin\DashboardController;
-use App\Controllers\Admin\InventoryController;
 use App\Controllers\Admin\ItemController as AdminItemController;
 use App\Controllers\AuthController;
 use App\Controllers\MenuController;
@@ -314,11 +313,15 @@ $adminMiddleware = [
 ];
 
 $router->get('/admin', [DashboardController::class, 'index'], $adminMiddleware);
+$router->post('/admin/shift', [DashboardController::class, 'saveShift'], $adminMiddleware);
+$router->post('/admin/qr', [DashboardController::class, 'uploadQr'], $adminMiddleware);
+$router->post('/admin/qr/remove', [DashboardController::class, 'removeQr'], $adminMiddleware);
 
 $router->get('/admin/menu', [AdminItemController::class, 'index'], $adminMiddleware);
 $router->get('/admin/menu/create', [AdminItemController::class, 'create'], $adminMiddleware);
 $router->post('/admin/menu', [AdminItemController::class, 'store'], $adminMiddleware);
 $router->get('/admin/menu/{id}/edit', [AdminItemController::class, 'edit'], $adminMiddleware);
+$router->post('/admin/menu/stock', [AdminItemController::class, 'updateStock'], $adminMiddleware);
 $router->post('/admin/menu/{id}', [AdminItemController::class, 'update'], $adminMiddleware);
 $router->post('/admin/menu/{id}/toggle', [AdminItemController::class, 'toggle'], $adminMiddleware);
 $router->post('/admin/menu/{id}/delete', [AdminItemController::class, 'destroy'], $adminMiddleware);
@@ -327,9 +330,6 @@ $router->post('/admin/categories', [CategoryController::class, 'store'], $adminM
 $router->post('/admin/categories/{id}', [CategoryController::class, 'update'], $adminMiddleware);
 $router->post('/admin/categories/{id}/toggle', [CategoryController::class, 'toggle'], $adminMiddleware);
 $router->post('/admin/categories/{id}/delete', [CategoryController::class, 'destroy'], $adminMiddleware);
-
-$router->get('/admin/inventory', [InventoryController::class, 'index'], $adminMiddleware);
-$router->post('/admin/inventory', [InventoryController::class, 'update'], $adminMiddleware);
 
 /*
 |--------------------------------------------------------------------------
@@ -348,6 +348,7 @@ $staffMiddleware = [
 $router->get('/staff', static fn (Request $request): Response => Response::redirect('/staff/queue'), $staffMiddleware);
 $router->get('/staff/queue', [StaffController::class, 'index'], $staffMiddleware);
 $router->get('/staff/queue/data', [StaffController::class, 'data'], $staffMiddleware);
+$router->get('/staff/orders/{id}/invoice', [StaffController::class, 'invoice'], $staffMiddleware);
 $router->post('/staff/orders/{id}/status', [StaffController::class, 'updateStatus'], $staffMiddleware);
 
 /*

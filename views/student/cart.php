@@ -7,7 +7,8 @@
  * public/assets/js/cart.js before submitting.
  *
  * @var array<string, array{id: int, name: string, price: float, stock: int, available: bool, category: string}> $catalogue
- * @var list<array{value: string, label: string, date: string, time: string}> $pickupSlots
+ * @var array<string, string> $paymentMethods
+ * @var string|null $qrImage
  * @var int    $maxItems
  * @var string $storageKey
  * @var string $today
@@ -36,11 +37,10 @@ $configJson = json_encode(
             </p>
             <h1>Your lunch cart</h1>
             <p class="page-head__lede">
-                Review your items, choose a pickup slot and confirm. Stock is reserved only
-                when you place the order, so check out promptly.
+                Review your items, choose how you will pay and confirm. Your pickup time is
+                recorded by staff when you collect the order.
             </p>
         </div>
-        <a class="btn btn--ghost" href="<?= e(url('menu')) ?>">Add more items</a>
     </header>
 
     <div class="cart-layout" data-cart-page>
@@ -105,7 +105,7 @@ $configJson = json_encode(
 
         <aside class="panel cart-summary" aria-labelledby="cart-summary-heading">
             <p class="panel__eyebrow">Step 2 of 2</p>
-            <h2 id="cart-summary-heading">Pickup &amp; total</h2>
+            <h2 id="cart-summary-heading">Payment &amp; total</h2>
             <div class="cart-summary__art">
                 <svg viewBox="0 0 220 86" role="img" aria-label="Lunch packed and ready for pickup">
                     <rect x="69" y="12" width="82" height="58" rx="14" fill="#fed7aa"/>
@@ -114,7 +114,7 @@ $configJson = json_encode(
                     <path d="m50 61 4 4 8-9" fill="none" stroke="#059669" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
                     <path d="m170 25 4-7m12 18 8-2m-31 34 7 6" stroke="#f97316" stroke-linecap="round" stroke-width="4"/>
                 </svg>
-                <p>Made with care, ready for your pickup time.</p>
+                <p>Made with care, ready when you collect it.</p>
             </div>
 
             <dl class="cart-totals">
@@ -135,19 +135,32 @@ $configJson = json_encode(
             <form method="post" action="<?= e(url('orders')) ?>" class="cart-form" data-cart-form>
                 <?= Sanitizer::csrfField() ?>
 
-                <div class="form-field">
-                    <label for="pickup_time">Pickup time</label>
-                    <select id="pickup_time" name="pickup_time" class="input" required>
-                        <?php foreach ($pickupSlots as $slot): ?>
-                            <option value="<?= e($slot['value']) ?>"><?= e($slot['label']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                    <p class="form-hint">
-                        Slots are every
-                        <?= e((string) config('app.canteen.pickup_slot_minutes', 15)) ?>
-                        minutes. Pick the time you expect to reach the counter.
-                    </p>
-                </div>
+                <fieldset class="form-field payment-methods">
+                    <legend>Mode of payment</legend>
+                    <?php $firstPayment = array_key_first($paymentMethods); ?>
+                    <?php foreach ($paymentMethods as $value => $label): ?>
+                        <label class="payment-option">
+                            <input
+                                type="radio"
+                                name="payment_method"
+                                value="<?= e($value) ?>"
+                                <?= $value === $firstPayment ? 'checked' : '' ?>
+                            >
+                            <span><?= e($label) ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                    <?php $qrUrl = $qrImage !== null && $qrImage !== '' ? media_url($qrImage) : null; ?>
+                    <?php if ($qrUrl !== null): ?>
+                        <div class="payment-qr" data-payment-qr hidden>
+                            <img src="<?= e($qrUrl) ?>" alt="Cashless payment QR code">
+                            <p class="form-hint">Scan this QR at the counter when you collect your order.</p>
+                        </div>
+                    <?php else: ?>
+                        <p class="form-hint" data-payment-qr hidden>
+                            Cashless QR has not been uploaded yet. Choose cash instead.
+                        </p>
+                    <?php endif; ?>
+                </fieldset>
 
                 <div class="form-field">
                     <label for="notes">Notes for the kitchen <span class="muted">(optional)</span></label>

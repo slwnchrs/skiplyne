@@ -4,15 +4,12 @@
  *
  * @var array<string, string> $errors Field or form-level validation errors.
  * @var array<string, mixed>  $old    Previously submitted, non-secret input.
- * @var array<string, string> $roles  Registerable role => label map.
  */
 
 use App\Helpers\Sanitizer;
 
 $errors = $errors ?? [];
 $old = $old ?? [];
-$roles = $roles ?? ['student' => 'Student'];
-$selectedRole = (string) ($old['role'] ?? 'student');
 ?>
 <div class="container auth-page">
     <section class="auth-card auth-card--centered auth-card--register" aria-labelledby="register-heading">
@@ -25,8 +22,8 @@ $selectedRole = (string) ($old['role'] ?? 'student');
             <p class="panel__eyebrow">New account</p>
             <h1 id="register-heading">Create your account</h1>
             <p class="muted">
-                Students and teachers can self-register. Staff and administrator accounts are
-                provisioned by the school.
+                Students and teachers can register as customers here. Staff and administrator
+                accounts are provisioned by the school.
             </p>
         </header>
 
@@ -76,41 +73,26 @@ $selectedRole = (string) ($old['role'] ?? 'student');
                 <?php endif; ?>
             </div>
 
-            <div class="form-field<?= isset($errors['role']) ? ' form-field--error' : '' ?>">
-                <label for="role">I am a</label>
-                <select
-                    id="role"
-                    name="role"
-                    class="input"
-                    required
-                    <?= isset($errors['role']) ? 'aria-invalid="true" aria-describedby="role-error"' : '' ?>
-                >
-                    <?php foreach ($roles as $value => $label): ?>
-                        <option value="<?= e($value) ?>" <?= $selectedRole === $value ? 'selected' : '' ?>>
-                            <?= e($label) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-                <?php if (isset($errors['role'])): ?>
-                    <p class="form-error" id="role-error"><?= e($errors['role']) ?></p>
-                <?php endif; ?>
-            </div>
-
             <div class="form-row">
                 <div class="form-field<?= isset($errors['password']) ? ' form-field--error' : '' ?>">
                     <label for="password">Password</label>
-                    <input
-                        id="password"
-                        name="password"
-                        type="password"
-                        class="input"
-                        autocomplete="new-password"
-                        maxlength="72"
-                        minlength="8"
-                        required
-                        aria-describedby="password-hint<?= isset($errors['password']) ? ' password-error' : '' ?>"
-                        <?= isset($errors['password']) ? 'aria-invalid="true"' : '' ?>
-                    >
+                    <div class="password-field">
+                        <input
+                            id="password"
+                            name="password"
+                            type="password"
+                            class="input"
+                            autocomplete="new-password"
+                            maxlength="72"
+                            minlength="8"
+                            required
+                            aria-describedby="password-hint<?= isset($errors['password']) ? ' password-error' : '' ?>"
+                            <?= isset($errors['password']) ? 'aria-invalid="true"' : '' ?>
+                        >
+                        <button type="button" class="password-field__toggle" data-password-toggle aria-label="Show password" aria-pressed="false">
+                            <span aria-hidden="true" data-password-icon>&#128065;</span>
+                        </button>
+                    </div>
                     <p class="form-hint" id="password-hint">8&ndash;72 characters, including at least one letter and one number.</p>
                     <?php if (isset($errors['password'])): ?>
                         <p class="form-error" id="password-error"><?= e($errors['password']) ?></p>
@@ -119,16 +101,21 @@ $selectedRole = (string) ($old['role'] ?? 'student');
 
                 <div class="form-field<?= isset($errors['password_confirmation']) ? ' form-field--error' : '' ?>">
                     <label for="password_confirmation">Confirm password</label>
-                    <input
-                        id="password_confirmation"
-                        name="password_confirmation"
-                        type="password"
-                        class="input"
-                        autocomplete="new-password"
-                        maxlength="72"
-                        required
-                        <?= isset($errors['password_confirmation']) ? 'aria-invalid="true" aria-describedby="password_confirmation-error"' : '' ?>
-                    >
+                    <div class="password-field">
+                        <input
+                            id="password_confirmation"
+                            name="password_confirmation"
+                            type="password"
+                            class="input"
+                            autocomplete="new-password"
+                            maxlength="72"
+                            required
+                            <?= isset($errors['password_confirmation']) ? 'aria-invalid="true" aria-describedby="password_confirmation-error"' : '' ?>
+                        >
+                        <button type="button" class="password-field__toggle" data-password-toggle aria-label="Show password" aria-pressed="false">
+                            <span aria-hidden="true" data-password-icon>&#128065;</span>
+                        </button>
+                    </div>
                     <?php if (isset($errors['password_confirmation'])): ?>
                         <p class="form-error" id="password_confirmation-error"><?= e($errors['password_confirmation']) ?></p>
                     <?php endif; ?>

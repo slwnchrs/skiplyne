@@ -56,16 +56,21 @@ $old = $old ?? [];
 
             <div class="form-field<?= isset($errors['password']) ? ' form-field--error' : '' ?>">
                 <label for="password">Password</label>
-                <input
-                    id="password"
-                    name="password"
-                    type="password"
-                    class="input"
-                    autocomplete="current-password"
-                    maxlength="72"
-                    required
-                    <?= isset($errors['password']) ? 'aria-invalid="true" aria-describedby="password-error"' : '' ?>
-                >
+                <div class="password-field">
+                    <input
+                        id="password"
+                        name="password"
+                        type="password"
+                        class="input"
+                        autocomplete="current-password"
+                        maxlength="72"
+                        required
+                        <?= isset($errors['password']) ? 'aria-invalid="true" aria-describedby="password-error"' : '' ?>
+                    >
+                    <button type="button" class="password-field__toggle" data-password-toggle aria-label="Show password" aria-pressed="false">
+                        <span aria-hidden="true" data-password-icon>&#128065;</span>
+                    </button>
+                </div>
                 <?php if (isset($errors['password'])): ?>
                     <p class="form-error" id="password-error"><?= e($errors['password']) ?></p>
                 <?php endif; ?>
@@ -75,7 +80,7 @@ $old = $old ?? [];
         </form>
 
         <p class="auth-switch">
-            New to SkipLyne? <a href="<?= e(url('register')) ?>">Create a student or teacher account</a>
+            New to SkipLyne? <a href="<?= e(url('register')) ?>">Create an account</a>
         </p>
 
         <?php if ((string) config('app.env', 'production') !== 'production'): ?>

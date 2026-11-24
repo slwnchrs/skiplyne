@@ -21,7 +21,7 @@ $flashes = array_values(Flash::drain());
 $isCustomer = Auth::canOrder();
 $isAdminDashboard = $pageClass === 'page-admin' && $title === 'Dashboard';
 $isAdminMenu = $pageClass === 'page-admin' && $title === 'Menu management';
-$isAdminInventory = $pageClass === 'page-admin' && $title === 'Daily inventory';
+$isKitchenQueue = $pageClass === 'page-kitchen';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -36,6 +36,7 @@ $isAdminInventory = $pageClass === 'page-admin' && $title === 'Daily inventory';
     <?php foreach ($pageStyles as $style): ?>
         <link rel="stylesheet" href="<?= e(asset('css/' . $style)) ?>">
     <?php endforeach; ?>
+    <link rel="stylesheet" href="<?= e(asset('css/updates.css')) ?>">
 </head>
 <body class="<?= e($pageClass) ?>">
 <a class="skip-link" href="#main">Skip to content</a>
@@ -56,16 +57,15 @@ $isAdminInventory = $pageClass === 'page-admin' && $title === 'Daily inventory';
                         Cart
                         <span class="cart-count" data-cart-count hidden>0</span>
                     </a>
-                    <a class="site-nav__link" href="<?= e(url('orders') . '#active-order') ?>">Active order</a>
                     <a class="site-nav__link<?= $pageClass === 'page-orders' ? ' is-active' : '' ?>" href="<?= e(url('orders')) ?>">Order history</a>
-                <?php elseif (Auth::isStaff()): ?>
-                    <a class="site-nav__link<?= $pageClass === 'page-kitchen' ? ' is-active' : '' ?>" href="<?= e(url('staff/queue')) ?>">Kitchen queue</a>
+                <?php elseif (Auth::isStaff() && !Auth::isAdmin()): ?>
+                    <a class="site-nav__link<?= $isKitchenQueue ? ' is-active' : '' ?>" href="<?= e(url('staff/queue')) ?>">Kitchen queue</a>
                 <?php endif; ?>
 
                 <?php if (Auth::isAdmin()): ?>
                     <a class="site-nav__link<?= $isAdminDashboard ? ' is-active' : '' ?>" href="<?= e(url('admin')) ?>">Dashboard</a>
                     <a class="site-nav__link<?= $isAdminMenu ? ' is-active' : '' ?>" href="<?= e(url('admin/menu')) ?>">Menu items</a>
-                    <a class="site-nav__link<?= $isAdminInventory ? ' is-active' : '' ?>" href="<?= e(url('admin/inventory')) ?>">Daily inventory</a>
+                    <a class="site-nav__link<?= $isKitchenQueue ? ' is-active' : '' ?>" href="<?= e(url('staff/queue')) ?>">Kitchen queue</a>
                 <?php endif; ?>
 
                 <?php if (!Auth::isAdmin() && !$isCustomer): ?>
@@ -84,54 +84,20 @@ $isAdminInventory = $pageClass === 'page-admin' && $title === 'Daily inventory';
     </div>
 </header>
 
-<?php if ($isCustomer && in_array($pageClass, ['page-menu', 'page-cart', 'page-orders', 'page-order-status'], true)): ?>
-    <aside class="customer-sidebar" aria-label="Customer navigation">
-        <a class="customer-sidebar__brand" href="<?= e(url('menu')) ?>" aria-label="SkipLyne menu">
-            <span class="brand__mark" aria-hidden="true">SL</span>
-        </a>
-        <nav class="customer-sidebar__nav" aria-label="Customer navigation">
-            <a class="customer-sidebar__link<?= in_array($pageClass, ['page-menu', 'page-cart'], true) ? ' is-active' : '' ?>"
-               href="<?= e(url('menu')) ?>"
-               <?= in_array($pageClass, ['page-menu', 'page-cart'], true) ? 'aria-current="page"' : '' ?>>
-                <span class="customer-sidebar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span>
-                <span>Menu</span>
-            </a>
-            <a class="customer-sidebar__link<?= $pageClass === 'page-orders' ? ' is-active' : '' ?>"
-               href="<?= e(url('orders')) ?>"
-               <?= $pageClass === 'page-orders' ? 'aria-current="page"' : '' ?>>
-                <span class="customer-sidebar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a2 2 0 0 1 2 2v16l-7-4-7 4V5a2 2 0 0 1 2-2Z"/><path d="M9 8h6M9 12h6"/></svg></span>
-                <span>History</span>
-            </a>
-            <a class="customer-sidebar__link<?= $pageClass === 'page-order-status' ? ' is-active' : '' ?>"
-               href="<?= e(url('orders') . '#active-order') ?>"
-               <?= $pageClass === 'page-order-status' ? 'aria-current="page"' : '' ?>>
-                <span class="customer-sidebar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-                <span>Tracking</span>
-            </a>
-        </nav>
-        <form method="post" action="<?= e(url('logout')) ?>" class="customer-sidebar__logout">
-            <?= Sanitizer::csrfField() ?>
-            <button class="customer-sidebar__link" type="submit" aria-label="Log out">
-                <span class="customer-sidebar__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></span>
-                <span>Log out</span>
-            </button>
-        </form>
-    </aside>
-<?php endif; ?>
-
 <main id="main" class="site-main">
     <?php if ($flashes !== []): ?>
         <div class="container">
-            <div class="flash-stack">
+            <div class="flash-stack" data-flash-toast>
                 <?php foreach ($flashes as $flash): ?>
                     <?php
                     $flashType = in_array($flash['type'] ?? '', ['success', 'error', 'warning', 'info'], true)
                         ? $flash['type']
                         : 'info';
                     ?>
-                    <div class="alert alert--<?= e($flashType) ?>"
+                    <div class="alert alert--<?= e($flashType) ?> flash-toast"
                          role="<?= $flashType === 'error' ? 'alert' : 'status' ?>">
-                        <?= e((string) ($flash['message'] ?? '')) ?>
+                        <span><?= e((string) ($flash['message'] ?? '')) ?></span>
+                         <button type="button" class="flash-toast__close" data-flash-dismiss aria-label="Dismiss notification">&times;</button>
                     </div>
                 <?php endforeach; ?>
             </div>

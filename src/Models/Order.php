@@ -16,8 +16,8 @@ use Throwable;
  * Order persistence and the checkout transaction.
  *
  * The browser owns the cart, but it is never trusted: every line is reloaded
- * from the menu catalogue, checked against today's inventory and priced from
- * the database inside one transaction. Stock is reserved with a conditional
+ * from the menu catalogue and priced from the database inside one transaction.
+ * Stock is reserved on the menu item with a conditional
  * UPDATE so two simultaneous checkouts cannot sell the same portion twice.
  *
  * order_items keeps a name/price snapshot so later menu edits never rewrite a
@@ -25,8 +25,13 @@ use Throwable;
  */
 final class Order
 {
-    /** localStorage key shared by the cart page and the global cart script. */
+    /** Base localStorage key; each signed-in account gets its own suffix. */
     public const CART_STORAGE_KEY = 'skipline.cart.v1';
+
+    /** Payment options offered at checkout. */
+    public const PAYMENT_CASH = 'cash';
+    public const PAYMENT_CASHLESS = 'cashless';
+    public const PAYMENT_METHODS = [self::PAYMENT_CASH, self::PAYMENT_CASHLESS];
 
     /** Each pickup window lasts this many minutes (see config/app.php). */
     public const PICKUP_SLOT_COUNT = 8;
@@ -88,6 +93,15 @@ final class Order
     }
 
     /**
+     * Per-account cart storage key. Keeping carts separate prevents one user's
+     * invoice from mixing with another's when accounts share a browser.
+     */
+    public static function cartStorageKey(int $userId): string
+    {
+        return self::CART_STORAGE_KEY . ($userId > 0 ? '.' . $userId : '.guest');
+    }
+
+    /**
      * Generate the pickup slots offered at checkout.
      *
      * Slots start at the next boundary after "now" and repeat every
@@ -127,11 +141,18 @@ final class Order
      * @param array<int|string, mixed> $lines  menu item id => quantity
      * @return array<string, mixed> The stored order with its line items.
      *
+     * Pickup time is intentionally not collected here: it is stamped when staff
+     * hand the order over and print the invoice.
+     *
      * @throws InvalidArgumentException for empty carts, unavailable items,
-     *                                  invalid pickup times and stock conflicts
+     *                                  invalid payment methods and stock conflicts
      */
-    public function create(int $userId, array $lines, string $pickupTime, ?string $notes = null): array
-    {
+    public function create(
+        int $userId,
+        array $lines,
+        string $paymentMethod = self::PAYMENT_CASH,
+        ?string $notes = null
+    ): array {
         $lines = $this->normaliseLines($lines);
 
         if ($userId <= 0) {
@@ -151,17 +172,20 @@ final class Order
             );
         }
 
-        $pickupTime = $this->normalisePickupTime($pickupTime);
+        if (!in_array($paymentMethod, self::PAYMENT_METHODS, true)) {
+            throw new InvalidArgumentException('Choose a valid mode of payment.');
+        }
+
         $notes = Sanitizer::text($notes ?? '', 500);
         $date = date('Y-m-d');
 
-        return $this->transaction(function (PDO $pdo) use ($userId, $lines, $pickupTime, $notes, $date): array {
-            $items = $this->lockItems($pdo, array_keys($lines), $date);
+        return $this->transaction(function (PDO $pdo) use ($userId, $lines, $paymentMethod, $notes): array {
+            $items = $this->lockItems($pdo, array_keys($lines));
 
             $prepared = [];
             $subtotal = 0.0;
             $itemCount = 0;
-            $inventory = new Inventory($pdo);
+            $itemsModel = new MenuItem($pdo);
 
             foreach ($lines as $itemId => $quantity) {
                 $item = $items[$itemId] ?? null;
@@ -192,7 +216,7 @@ final class Order
                     );
                 }
 
-                if (!$inventory->deduct((int) $item['id'], $date, $quantity)) {
+                if (!$itemsModel->deduct((int) $item['id'], $quantity)) {
                     throw new InvalidArgumentException(
                         'Stock for “' . $item['name'] . '” changed while you were checking out. Please try again.'
                     );
@@ -217,14 +241,16 @@ final class Order
 
             $insert = $pdo->prepare(
                 'INSERT INTO orders
-                    (order_number, user_id, pickup_time, status, item_count, subtotal, total_amount, notes)
+                    (order_number, user_id, pickup_time, payment_method, status,
+                     item_count, subtotal, total_amount, notes)
                  VALUES
-                    (:order_number, :user_id, :pickup_time, :status, :item_count, :subtotal, :total_amount, :notes)'
+                    (:order_number, :user_id, NULL, :payment_method, :status,
+                     :item_count, :subtotal, :total_amount, :notes)'
             );
             $insert->execute([
                 'order_number' => $orderNumber,
                 'user_id' => $userId,
-                'pickup_time' => $pickupTime,
+                'payment_method' => $paymentMethod,
                 'status' => self::STATUS_PENDING,
                 'item_count' => $itemCount,
                 'subtotal' => $subtotal,
@@ -268,35 +294,34 @@ final class Order
     public function queue(int $limit = 100): array
     {
         $statement = $this->db()->prepare(
-            'SELECT o.id, o.order_number, o.user_id, o.pickup_time, o.status,
+            'SELECT o.id, o.order_number, o.user_id, o.pickup_time, o.payment_method, o.status,
                     o.item_count, o.subtotal, o.total_amount, o.notes,
                     o.placed_at, o.updated_at,
                     u.full_name AS customer_name, u.role AS customer_role
              FROM orders o
              INNER JOIN users u ON u.id = o.user_id
              WHERE o.status IN (:pending, :preparing, :ready)
-             ORDER BY o.pickup_time ASC, o.id ASC
+                OR (o.status = :completed AND DATE(o.placed_at) = CURDATE())
+             ORDER BY o.placed_at ASC, o.id ASC
              LIMIT :limit'
         );
         $statement->bindValue('pending', self::STATUS_PENDING);
         $statement->bindValue('preparing', self::STATUS_PREPARING);
         $statement->bindValue('ready', self::STATUS_READY);
+        $statement->bindValue('completed', self::STATUS_COMPLETED);
         $statement->bindValue('limit', max(1, min(200, $limit)), PDO::PARAM_INT);
         $statement->execute();
 
         $orders = array_map($this->hydrateOrder(...), $statement->fetchAll());
         $items = $this->itemsForOrders(array_column($orders, 'id'));
-        $now = time();
 
         foreach ($orders as &$order) {
             $order['items'] = $items[$order['id']] ?? [];
             $order['customer_role_label'] = User::roleLabel((string) $order['customer_role']);
 
-            $pickupTimestamp = strtotime((string) $order['pickup_time']);
-            $order['pickup_epoch'] = $pickupTimestamp === false ? null : $pickupTimestamp;
-            $order['minutes_to_pickup'] = $pickupTimestamp === false
-                ? null
-                : (int) floor(($pickupTimestamp - $now) / 60);
+            // Pickup time is only recorded at handover, so the queue sorts by
+            // when the order was placed instead of a promised pickup slot.
+            $order['minutes_to_pickup'] = null;
         }
         unset($order);
 
@@ -378,6 +403,53 @@ final class Order
     }
 
     /**
+     * Daily order/revenue totals for the admin graph.
+     *
+     * @return list<array{date: string, label: string, orders: int, revenue: float}>
+     */
+    public function salesTrend(int $days = 7): array
+    {
+        $days = max(2, min(31, $days));
+        $start = (new DateTimeImmutable('today'))->modify('-' . ($days - 1) . ' days')->format('Y-m-d');
+
+        $statement = $this->db()->prepare(
+            'SELECT DATE(placed_at) AS sale_date,
+                    COUNT(*) AS order_count,
+                    COALESCE(SUM(CASE WHEN status <> :cancelled THEN total_amount ELSE 0 END), 0) AS revenue
+             FROM orders
+             WHERE placed_at >= :start
+             GROUP BY DATE(placed_at)
+             ORDER BY sale_date ASC'
+        );
+        $statement->execute([
+            'cancelled' => self::STATUS_CANCELLED,
+            'start' => $start . ' 00:00:00',
+        ]);
+
+        $rows = [];
+        foreach ($statement->fetchAll() as $row) {
+            $rows[(string) $row['sale_date']] = [
+                'orders' => (int) $row['order_count'],
+                'revenue' => (float) $row['revenue'],
+            ];
+        }
+
+        $trend = [];
+        for ($offset = 0; $offset < $days; $offset++) {
+            $date = (new DateTimeImmutable('today'))->modify('-' . ($days - 1 - $offset) . ' days');
+            $key = $date->format('Y-m-d');
+            $trend[] = [
+                'date' => $key,
+                'label' => $date->format('D j M'),
+                'orders' => $rows[$key]['orders'] ?? 0,
+                'revenue' => round((float) ($rows[$key]['revenue'] ?? 0), 2),
+            ];
+        }
+
+        return $trend;
+    }
+
+    /**
      * Orders placed on one calendar day, newest first (admin dashboard).
      *
      * @return list<array<string, mixed>>
@@ -388,7 +460,7 @@ final class Order
         $end = (new DateTimeImmutable($start))->modify('+1 day')->format('Y-m-d H:i:s');
 
         $statement = $this->db()->prepare(
-            'SELECT o.id, o.order_number, o.user_id, o.pickup_time, o.status,
+            'SELECT o.id, o.order_number, o.user_id, o.pickup_time, o.payment_method, o.status,
                     o.item_count, o.subtotal, o.total_amount, o.notes,
                     o.placed_at, o.updated_at,
                     u.full_name AS customer_name, u.role AS customer_role
@@ -414,10 +486,12 @@ final class Order
     public function find(int $orderId, ?PDO $pdo = null): ?array
     {
         $statement = ($pdo ?? $this->db())->prepare(
-            'SELECT id, order_number, user_id, pickup_time, status, item_count, subtotal,
-                    total_amount, notes, placed_at, updated_at
-             FROM orders
-             WHERE id = :id
+            'SELECT o.id, o.order_number, o.user_id, o.pickup_time, o.status, o.item_count, o.subtotal,
+                    o.total_amount, o.notes, o.payment_method, o.placed_at, o.updated_at,
+                    u.full_name AS customer_name
+             FROM orders o
+             INNER JOIN users u ON u.id = o.user_id
+             WHERE o.id = :id
              LIMIT 1'
         );
         $statement->execute(['id' => $orderId]);
@@ -446,7 +520,7 @@ final class Order
     {
         $statement = $this->db()->prepare(
             'SELECT id, order_number, user_id, pickup_time, status, item_count, subtotal,
-                    total_amount, notes, placed_at, updated_at
+                    total_amount, notes, payment_method, placed_at, updated_at
              FROM orders
              WHERE id = :id AND user_id = :user_id
              LIMIT 1'
@@ -491,7 +565,7 @@ final class Order
 
         return $this->transaction(function (PDO $pdo) use ($orderId, $targetStatus): ?array {
             $sql = 'SELECT id, order_number, user_id, pickup_time, status, item_count, subtotal,
-                           total_amount, notes, placed_at, updated_at
+                           total_amount, notes, payment_method, placed_at, updated_at
                     FROM orders
                     WHERE id = :id
                     LIMIT 1';
@@ -527,13 +601,18 @@ final class Order
                 );
             }
 
+            // The actual pickup time is stamped at handover, never at checkout.
             $update = $pdo->prepare(
                 'UPDATE orders
-                 SET status = :status, updated_at = CURRENT_TIMESTAMP
+                 SET status = :status,
+                     pickup_time = CASE WHEN :target = :completed THEN CURRENT_TIMESTAMP ELSE pickup_time END,
+                     updated_at = CURRENT_TIMESTAMP
                  WHERE id = :id AND status = :current_status'
             );
             $update->execute([
                 'status' => $targetStatus,
+                'target' => $targetStatus,
+                'completed' => self::STATUS_COMPLETED,
                 'id' => $orderId,
                 'current_status' => $from,
             ]);
@@ -589,7 +668,7 @@ final class Order
     {
         $statement = $this->db()->prepare(
             'SELECT id, order_number, user_id, pickup_time, status, item_count, subtotal,
-                    total_amount, notes, placed_at, updated_at
+                    total_amount, notes, payment_method, placed_at, updated_at
              FROM orders
              WHERE user_id = :user_id
              ORDER BY placed_at DESC, id DESC
@@ -614,7 +693,7 @@ final class Order
     {
         $statement = ($pdo ?? $this->db())->prepare(
             'SELECT id, order_number, user_id, pickup_time, status, item_count, subtotal,
-                    total_amount, notes, placed_at, updated_at
+                    total_amount, notes, payment_method, placed_at, updated_at
              FROM orders
              WHERE id = :id AND user_id = :user_id
              LIMIT 1'
@@ -745,14 +824,14 @@ final class Order
     }
 
     /**
-     * Load and lock the requested menu rows plus today's inventory.
+     * Load and lock the requested menu rows with their on-item stock.
      *
      * @param list<int|string> $itemIds
      * @return array<int, array<string, mixed>> Keyed by menu item id.
      */
-    private function lockItems(PDO $pdo, array $itemIds, string $date): array
+    private function lockItems(PDO $pdo, array $itemIds): array
     {
-        $parameters = ['inventory_date' => $date];
+        $parameters = [];
         $placeholders = [];
 
         foreach (array_values($itemIds) as $index => $itemId) {
@@ -767,11 +846,9 @@ final class Order
 
         $sql = 'SELECT mi.id, mi.name, mi.price, mi.is_active, mi.category_id,
                        c.name AS category_name, c.is_active AS category_active,
-                       di.stock_remaining
+                       mi.stock_remaining
                 FROM menu_items mi
                 LEFT JOIN categories c ON c.id = mi.category_id
-                INNER JOIN daily_inventory di
-                        ON di.menu_item_id = mi.id AND di.inventory_date = :inventory_date
                 WHERE mi.id IN (' . implode(', ', $placeholders) . ')';
 
         // MySQL needs an explicit lock so the stock read and the later
@@ -832,20 +909,6 @@ final class Order
         return $normalised;
     }
 
-    /** Accept only a pickup time offered by pickupSlots(). */
-    private function normalisePickupTime(string $pickupTime): string
-    {
-        $pickupTime = trim($pickupTime);
-
-        foreach (self::pickupSlots() as $slot) {
-            if ($slot['value'] === $pickupTime) {
-                return $slot['value'];
-            }
-        }
-
-        throw new InvalidArgumentException('Please choose one of the available pickup times.');
-    }
-
     /** Generate a collision-free, human-readable order number. */
     private function allocateOrderNumber(PDO $pdo): string
     {
@@ -865,29 +928,24 @@ final class Order
     }
 
     /**
-     * Return every line to the stock row for the day the order was placed.
+     * Return every line to its menu item when an order is cancelled.
      *
-     * Cancellation is the only path that releases stock, and it is protected by
-     * the transition guard so the same order cannot return portions twice.
+     * Protected by the transition guard so the same order cannot return
+     * portions twice.
      *
      * @param array<string, mixed> $order Locked order row before the update.
      */
     private function releaseStock(PDO $pdo, array $order): void
     {
-        $placedAt = (string) ($order['placed_at'] ?? '');
-        $timestamp = strtotime($placedAt);
-        $date = date('Y-m-d', $timestamp === false ? time() : $timestamp);
         $orderId = (int) $order['id'];
-        $inventory = new Inventory($pdo);
+        $items = new MenuItem($pdo);
 
         foreach ($this->itemsForOrders([$orderId], $pdo)[$orderId] ?? [] as $line) {
             $menuItemId = $line['menu_item_id'] ?? null;
 
-            if ($menuItemId === null) {
-                continue;
+            if ($menuItemId !== null) {
+                $items->release((int) $menuItemId, (int) $line['quantity']);
             }
-
-            $inventory->release((int) $menuItemId, $date, (int) $line['quantity']);
         }
     }
 

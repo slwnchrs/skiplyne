@@ -15,8 +15,8 @@ use App\Models\MenuItem;
  * Student / teacher menu browsing.
  *
  * The controller only orchestrates: categories and items come from the
- * models, availability is derived from today's inventory join, and all display
- * decisions live in views/student/menu.php.
+ * models, availability comes from the stock fields on each menu item, and all
+ * display decisions live in views/student/menu.php.
  */
 final class MenuController
 {

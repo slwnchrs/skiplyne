@@ -75,39 +75,46 @@ $categoryIcon = static function (string $name): string {
             <p>Fast pre-ordering on the counter. Pick your favorites and we&rsquo;ll have lunch ready when you are.</p>
             <a class="menu-promo__button" href="#popular-dishes">Explore the menu <span aria-hidden="true">&rarr;</span></a>
         </div>
-        <svg class="menu-promo__art" viewBox="0 0 260 190" role="img" aria-label="A scooter carrying a bag of lunch">
-            <circle cx="145" cy="94" r="78" fill="#FDBA74" opacity=".38"/>
-            <path d="M53 119h26l24-39h39l26 39h28" fill="none" stroke="#7C2D12" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"/>
-            <circle cx="79" cy="131" r="20" fill="#FFF7ED" stroke="#7C2D12" stroke-width="8"/>
-            <circle cx="197" cy="131" r="20" fill="#FFF7ED" stroke="#7C2D12" stroke-width="8"/>
-            <path d="m100 80 20-30h36l17 30M112 50l-9-13m48 13 9-13M117 65h26" fill="none" stroke="#7C2D12" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"/>
-            <path d="M151 45h42l10 35h-54z" fill="#10B981" stroke="#7C2D12" stroke-linejoin="round" stroke-width="6"/>
-            <path d="M163 57h18" stroke="#FFF7ED" stroke-linecap="round" stroke-width="5"/>
-            <path d="m35 74 9-8m151-28 7-10m23 47 10-2" stroke="#F97316" stroke-linecap="round" stroke-width="5"/>
-            <path d="M118 103h20" stroke="#F97316" stroke-linecap="round" stroke-width="7"/>
-        </svg>
-        <form class="menu-search menu-search--compact menu-promo__search" method="get" action="<?= e(url('menu')) ?>" role="search">
-            <?php if ($filters['category'] !== ''): ?>
-                <input type="hidden" name="category" value="<?= e($filters['category']) ?>">
-            <?php endif; ?>
-            <label class="sr-only" for="menu-search">Search the menu</label>
-            <input
-                class="input menu-search__input"
-                id="menu-search"
-                type="search"
-                name="q"
-                value="<?= e($filters['q']) ?>"
-                placeholder="Search dishes..."
-                maxlength="80"
-                autocomplete="off"
+        <!-- Item 22: drop the official SkipLyne icon into this banner slot. -->
+        <div class="menu-promo__logo" data-promo-logo aria-label="SkipLyne icon placeholder">
+            <span class="menu-promo__logo-mark" aria-hidden="true">SL</span>
+            <small>SkipLyne icon goes here</small>
+        </div>
+        <div class="menu-search-wrap" data-search-wrap>
+            <button
+                type="button"
+                class="menu-search__icon-btn"
+                data-search-toggle
+                aria-label="Search the menu"
+                aria-expanded="false"
             >
-            <button class="menu-search__button" type="submit" aria-label="Search">
-                <span aria-hidden="true">&#8594;</span>
+                <span aria-hidden="true">&#128269;</span>
             </button>
-        </form>
+            <form class="menu-search menu-search--compact menu-promo__search" method="get" action="<?= e(url('menu')) ?>" role="search" data-search-form>
+                <?php if ($filters['category'] !== ''): ?>
+                    <input type="hidden" name="category" value="<?= e($filters['category']) ?>">
+                <?php endif; ?>
+                <label class="sr-only" for="menu-search">Search the menu</label>
+                <input
+                    class="input menu-search__input"
+                    id="menu-search"
+                    type="search"
+                    name="q"
+                    value="<?= e($filters['q']) ?>"
+                    placeholder="Search dishes..."
+                    maxlength="80"
+                    autocomplete="off"
+                >
+                <button class="menu-search__button" type="submit" aria-label="Search">
+                    <span aria-hidden="true">&#8594;</span>
+                </button>
+            </form>
+        </div>
     </section>
 
-    <nav class="chip-row menu-chip-row" aria-label="Filter by category">
+    <div class="category-scroller" data-category-scroll>
+    <button type="button" class="category-scroller__arrow" data-category-prev aria-label="Scroll categories left">&lsaquo;</button>
+    <nav class="chip-row menu-chip-row" aria-label="Filter by category" data-category-track>
         <a class="chip <?= $filters['category'] === '' ? 'is-active' : '' ?>"
            href="<?= e($filterUrl(['category' => ''])) ?>"
            <?= $filters['category'] === '' ? 'aria-current="page"' : '' ?>>
@@ -128,6 +135,8 @@ $categoryIcon = static function (string $name): string {
             </a>
         <?php endforeach; ?>
     </nav>
+    <button type="button" class="category-scroller__arrow" data-category-next aria-label="Scroll categories right">&rsaquo;</button>
+    </div>
 
     <div class="menu-shop-layout">
         <div class="menu-shop-main">
@@ -144,7 +153,10 @@ $categoryIcon = static function (string $name): string {
                         <p class="panel__eyebrow">Fresh from the canteen</p>
                         <h2><?= $filters['q'] !== '' ? 'Search results' : 'Popular dishes' ?></h2>
                     </div>
-                    <span class="muted"><?= e((string) $resultCount) ?> item<?= $resultCount === 1 ? '' : 's' ?></span>
+                    <div class="menu-results__meta">
+                        <span class="sold-out-today">Sold out today: <?= e((string) ($stats['sold_out'] ?? 0)) ?></span>
+                        <span class="muted"><?= e((string) $resultCount) ?> item<?= $resultCount === 1 ? '' : 's' ?></span>
+                    </div>
                 </div>
                 <div class="menu-grid menu-grid--shop">
                     <?php foreach ($items as $item): ?>

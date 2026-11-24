@@ -55,26 +55,23 @@ $items = is_array($order['items'] ?? null) ? $order['items'] : [];
 
     <header class="page-head order-head">
         <div>
+            <a class="btn btn--ghost btn--sm order-back" href="<?= e(url('orders')) ?>">
+                <span aria-hidden="true">&larr;</span> Back to order history
+            </a>
             <p class="eyebrow">
                 <span class="eyebrow__dot" aria-hidden="true"></span>
                 Order receipt
             </p>
             <h1>Order <?= e((string) $order['order_number']) ?></h1>
             <p class="page-head__lede">
-                Placed <?= e($formatWhen($order['placed_at'] ?? null)) ?> &middot;
-                pickup <?= e($formatWhen($order['pickup_time'] ?? null)) ?>.
+                Placed <?= e($formatWhen($order['placed_at'] ?? null)) ?>.
+                Your collection time is recorded when staff hand over the order.
             </p>
         </div>
         <div class="order-head__side">
             <span class="badge badge--<?= e((string) $order['status_tone']) ?> order-head__status" data-order-badge>
                 <?= e((string) $order['status_label']) ?>
             </span>
-            <p class="order-live" data-order-live>
-                <span class="order-live__dot" aria-hidden="true"></span>
-                <span data-order-live-text>
-                    <?= Order::isFinal((string) $order['status']) ? 'Final status' : 'Live updates on' ?>
-                </span>
-            </p>
             <a class="btn btn--ghost btn--sm" href="<?= e(url('orders')) ?>">All orders</a>
         </div>
     </header>
@@ -121,9 +118,6 @@ $items = is_array($order['items'] ?? null) ? $order['items'] : [];
                         item<?= (int) $order['item_count'] === 1 ? '' : 's' ?>
                     </h2>
                 </div>
-                <span class="badge badge--<?= e((string) $order['status_tone']) ?>" data-order-badge>
-                    <?= e((string) $order['status_label']) ?>
-                </span>
             </div>
 
             <div class="table-wrap">
@@ -162,13 +156,19 @@ $items = is_array($order['items'] ?? null) ? $order['items'] : [];
 
         <aside class="panel order-facts" aria-labelledby="order-facts-heading">
             <p class="panel__eyebrow">Order details</p>
-            <h2 id="order-facts-heading">Pickup &amp; notes</h2>
+            <h2 id="order-facts-heading">Payment &amp; notes</h2>
 
             <dl class="order-facts__list">
                 <div>
-                    <dt>Pickup time</dt>
-                    <dd><?= e($formatWhen($order['pickup_time'] ?? null)) ?></dd>
+                    <dt>Mode of payment</dt>
+                    <dd><?= e(($order['payment_method'] ?? 'cash') === 'cashless' ? 'Cashless (QR)' : 'Cash at the counter') ?></dd>
                 </div>
+                <?php if (!empty($order['pickup_time'])): ?>
+                    <div>
+                        <dt>Collected</dt>
+                        <dd><?= e($formatWhen($order['pickup_time'])) ?></dd>
+                    </div>
+                <?php endif; ?>
                 <div>
                     <dt>Placed</dt>
                     <dd><?= e($formatWhen($order['placed_at'] ?? null)) ?></dd>
@@ -190,8 +190,8 @@ $items = is_array($order['items'] ?? null) ? $order['items'] : [];
             </dl>
 
             <div class="order-facts__actions">
-                <a class="btn btn--primary btn--block" href="<?= e(url('menu')) ?>">Order something else</a>
-                <a class="btn btn--ghost btn--block" href="<?= e(url('orders')) ?>">Back to order history</a>
+                <a class="btn btn--primary btn--block" href="<?= e(url('orders')) ?>">Back to order history</a>
+                <a class="btn btn--ghost btn--block" href="<?= e(url('menu')) ?>">Order something else</a>
             </div>
         </aside>
     </div>

@@ -58,11 +58,17 @@ final class OrderController
             ];
         }
 
+        $settings = new \App\Models\Setting();
+
         return View::page('student.cart', [
             'catalogue' => $catalogue,
-            'pickupSlots' => Order::pickupSlots(),
+            'paymentMethods' => [
+                Order::PAYMENT_CASH => 'Cash at the counter',
+                Order::PAYMENT_CASHLESS => 'Cashless (QR)',
+            ],
+            'qrImage' => $settings->get(\App\Models\Setting::QR_IMAGE),
             'maxItems' => max(1, (int) config('app.canteen.max_items_per_order', 20)),
-            'storageKey' => Order::CART_STORAGE_KEY,
+            'storageKey' => Order::cartStorageKey((int) Auth::id()),
             'today' => $today,
         ], [
             'title' => 'Your cart',
@@ -83,14 +89,14 @@ final class OrderController
 
         $rawLines = $request->input('items', []);
         $lines = is_array($rawLines) ? $this->normaliseLines($rawLines) : [];
-        $pickupTime = Sanitizer::text($request->input('pickup_time', ''), 25);
+        $paymentMethod = Sanitizer::text($request->input('payment_method', Order::PAYMENT_CASH), 16);
         $notes = Sanitizer::text($request->input('notes', ''), 500);
 
         try {
             $order = $this->orders->create(
                 (int) Auth::id(),
                 $lines,
-                $pickupTime,
+                $paymentMethod,
                 $notes !== '' ? $notes : null
             );
         } catch (InvalidArgumentException $exception) {
@@ -146,8 +152,9 @@ final class OrderController
             'order' => $order,
             'isNew' => Sanitizer::bool($request->query('new', '0')),
         ], [
+            // Keep the History tab highlighted while a receipt is open.
             'title' => 'Order ' . $order['order_number'],
-            'body_class' => 'page-order-status',
+            'body_class' => 'page-orders',
             'scripts' => ['order_polling.js'],
         ]);
     }

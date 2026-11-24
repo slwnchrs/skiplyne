@@ -12,10 +12,10 @@ use PDO;
 /**
  * Menu item persistence and menu catalogue queries.
  *
- * A menu item is a sellable product. Its price is stored on the item, while
- * per-day availability lives in daily_inventory. Catalogue queries therefore
- * LEFT JOIN the inventory row for the requested date and expose a normalised
- * stock state the views can render directly.
+ * A menu item is a sellable product. Stock (limit, remaining portions and the
+ * low-stock threshold) lives on the item itself, so the old daily_inventory
+ * screen and table are gone. Catalogue queries expose a normalised stock state
+ * the views can render directly.
  */
 final class MenuItem
 {
@@ -34,19 +34,18 @@ final class MenuItem
 
     /**
      * Student-facing catalogue: active items in active categories, filtered by
-     * category slug and/or a free-text search, with stock for one day.
+     * category slug and/or a free-text search. The $date argument is kept for
+     * backwards compatibility; stock now lives on the menu item itself.
      *
      * @return list<array<string, mixed>>
      */
     public function catalog(?string $categorySlug = null, ?string $search = null, ?string $date = null): array
     {
-        $date = $date ?? date('Y-m-d');
-
         $sql = $this->selectWithAvailability()
             . ' WHERE mi.is_active = 1
                   AND (c.id IS NULL OR c.is_active = 1)';
 
-        $parameters = ['inventory_date' => $date];
+        $parameters = [];
 
         if ($categorySlug !== null && $categorySlug !== '') {
             $sql .= ' AND c.slug = :category_slug';
@@ -70,14 +69,12 @@ final class MenuItem
     }
 
     /**
-     * Admin catalogue: every item (active or archived) plus stock for a day.
+     * Admin catalogue: every item (active or archived) with its stock fields.
      *
      * @return list<array<string, mixed>>
      */
     public function allForAdmin(?string $date = null, bool $onlyActive = false): array
     {
-        $date = $date ?? date('Y-m-d');
-
         $sql = $this->selectWithAvailability();
 
         if ($onlyActive) {
@@ -87,7 +84,7 @@ final class MenuItem
         $sql .= $this->catalogueOrder();
 
         $statement = $this->db()->prepare($sql);
-        $statement->execute(['inventory_date' => $date]);
+        $statement->execute();
 
         return array_map($this->hydrate(...), $statement->fetchAll());
     }
@@ -102,10 +99,7 @@ final class MenuItem
         $statement = $this->db()->prepare(
             $this->selectWithAvailability() . ' WHERE mi.id = :id LIMIT 1'
         );
-        $statement->execute([
-            'inventory_date' => $date ?? date('Y-m-d'),
-            'id' => $id,
-        ]);
+        $statement->execute(['id' => $id]);
 
         $row = $statement->fetch();
 
@@ -127,9 +121,11 @@ final class MenuItem
 
         $statement = $this->db()->prepare(
             'INSERT INTO menu_items
-                (category_id, name, slug, description, price, image_path, is_active, display_order)
+                (category_id, name, slug, description, price, image_path, is_active,
+                 display_order, stock_total, stock_remaining, low_stock_threshold)
              VALUES
-                (:category_id, :name, :slug, :description, :price, :image_path, :is_active, :display_order)'
+                (:category_id, :name, :slug, :description, :price, :image_path, :is_active,
+                 :display_order, :stock_total, :stock_remaining, :low_stock_threshold)'
         );
         $statement->execute([
             'category_id' => $categoryId,
@@ -140,6 +136,12 @@ final class MenuItem
             'image_path' => $this->normaliseImagePath($data['image_path'] ?? null),
             'is_active' => Sanitizer::bool($data['is_active'] ?? true) ? 1 : 0,
             'display_order' => max(0, (int) ($data['display_order'] ?? 0)),
+            'stock_total' => $this->normaliseStock($data['stock_total'] ?? 0, 100000),
+            'stock_remaining' => $this->normaliseStock(
+                $data['stock_remaining'] ?? $data['stock_total'] ?? 0,
+                100000
+            ),
+            'low_stock_threshold' => $this->normaliseStock($data['low_stock_threshold'] ?? 5, 1000),
         ]);
 
         $created = $this->find((int) $this->db()->lastInsertId());
@@ -178,9 +180,16 @@ final class MenuItem
                  price = :price,
                  image_path = :image_path,
                  is_active = :is_active,
-                 display_order = :display_order
+                 display_order = :display_order,
+                 stock_total = :stock_total,
+                 stock_remaining = :stock_remaining,
+                 low_stock_threshold = :low_stock_threshold
              WHERE id = :id'
         );
+
+        // Editing the limit must not put sold portions back on the shelf.
+        $newTotal = $this->normaliseStock($data['stock_total'] ?? $existing['stock_total'], 100000);
+        $consumed = max(0, (int) $existing['stock_total'] - (int) $existing['stock_remaining']);
 
         return $statement->execute([
             'category_id' => $this->normaliseCategoryId($data['category_id'] ?? null),
@@ -195,6 +204,12 @@ final class MenuItem
             'image_path' => $this->normaliseImagePath($data['image_path'] ?? null),
             'is_active' => Sanitizer::bool($data['is_active'] ?? false) ? 1 : 0,
             'display_order' => max(0, (int) ($data['display_order'] ?? 0)),
+            'stock_total' => $newTotal,
+            'stock_remaining' => max(0, $newTotal - $consumed),
+            'low_stock_threshold' => $this->normaliseStock(
+                $data['low_stock_threshold'] ?? $existing['low_stock_threshold'],
+                1000
+            ),
             'id' => $id,
         ]);
     }
@@ -218,6 +233,114 @@ final class MenuItem
         );
 
         return $statement->execute(['id' => $id]) && $statement->rowCount() > 0;
+    }
+
+    /**
+     * Atomically reserve portions for an order.
+     *
+     * The conditional UPDATE guarantees two simultaneous checkouts can never
+     * sell the same portion twice.
+     */
+    public function deduct(int $menuItemId, int $quantity): bool
+    {
+        if ($quantity <= 0) {
+            return false;
+        }
+
+        $statement = $this->db()->prepare(
+            'UPDATE menu_items
+             SET stock_remaining = stock_remaining - :quantity
+             WHERE id = :id AND stock_remaining >= :quantity_check'
+        );
+        $statement->execute([
+            'quantity' => $quantity,
+            'id' => $menuItemId,
+            'quantity_check' => $quantity,
+        ]);
+
+        return $statement->rowCount() === 1;
+    }
+
+    /** Return portions to stock when an order is cancelled. */
+    public function release(int $menuItemId, int $quantity): bool
+    {
+        if ($quantity <= 0) {
+            return false;
+        }
+
+        $statement = $this->db()->prepare(
+            'UPDATE menu_items
+             SET stock_remaining = CASE
+                     WHEN stock_remaining + :quantity > stock_total THEN stock_total
+                     ELSE stock_remaining + :quantity_calc
+                 END
+             WHERE id = :id'
+        );
+        $statement->execute([
+            'quantity' => $quantity,
+            'quantity_calc' => $quantity,
+            'id' => $menuItemId,
+        ]);
+
+        return $statement->rowCount() === 1;
+    }
+
+    /**
+     * Save stock limits from the Menu items screen.
+     *
+     * @param array<int|string, mixed> $totals item id => new limit
+     * @param array<int|string, mixed> $thresholds item id => low-stock threshold
+     */
+    public function bulkSetStock(array $totals, array $thresholds = []): int
+    {
+        $written = 0;
+
+        foreach ($totals as $rawId => $rawTotal) {
+            $id = Sanitizer::int($rawId, 1);
+
+            if ($id === null || $rawTotal === '' || $rawTotal === null) {
+                continue;
+            }
+
+            $total = Sanitizer::int($rawTotal, 0, 100000);
+
+            if ($total === null) {
+                continue;
+            }
+
+            $rawThreshold = $thresholds[$id] ?? null;
+            $threshold = $rawThreshold === null || $rawThreshold === ''
+                ? null
+                : Sanitizer::int($rawThreshold, 0, 1000);
+
+            $existing = $this->find($id);
+
+            if ($existing === null) {
+                continue;
+            }
+
+            $consumed = max(0, (int) $existing['stock_total'] - (int) $existing['stock_remaining']);
+            $remaining = max(0, $total - $consumed);
+            $threshold ??= (int) $existing['low_stock_threshold'];
+
+            $statement = $this->db()->prepare(
+                'UPDATE menu_items
+                 SET stock_total = :total,
+                     stock_remaining = :remaining,
+                     low_stock_threshold = :threshold
+                 WHERE id = :id'
+            );
+            $statement->execute([
+                'total' => $total,
+                'remaining' => $remaining,
+                'threshold' => $threshold,
+                'id' => $id,
+            ]);
+
+            $written++;
+        }
+
+        return $written;
     }
 
     /** Whether a menu slug is already used by another item. */
@@ -266,23 +389,16 @@ final class MenuItem
         return $statement->fetchColumn() !== false;
     }
 
-    /**
-     * Shared SELECT with category and daily stock context.
-     *
-     * The :inventory_date placeholder is always supplied by the caller, even
-     * when no inventory row exists, because it lives in the LEFT JOIN condition.
-     */
+    /** Shared SELECT with category and on-item stock context. */
     private function selectWithAvailability(): string
     {
         return 'SELECT mi.id, mi.category_id, mi.name, mi.slug, mi.description, mi.price,
                        mi.image_path, mi.is_active, mi.display_order, mi.created_at, mi.updated_at,
+                       mi.stock_total, mi.stock_remaining, mi.low_stock_threshold,
                        c.name AS category_name, c.slug AS category_slug,
-                       c.display_order AS category_order, c.is_active AS category_active,
-                       di.stock_total, di.stock_remaining, di.low_stock_threshold
+                       c.display_order AS category_order, c.is_active AS category_active
                 FROM menu_items mi
-                LEFT JOIN categories c ON c.id = mi.category_id
-                LEFT JOIN daily_inventory di
-                       ON di.menu_item_id = mi.id AND di.inventory_date = :inventory_date';
+                LEFT JOIN categories c ON c.id = mi.category_id';
     }
 
     /** Deterministic catalogue ordering with uncategorised items last. */
@@ -291,6 +407,16 @@ final class MenuItem
         return ' ORDER BY CASE WHEN c.id IS NULL THEN 1 ELSE 0 END ASC,
                           c.display_order ASC, c.name ASC,
                           mi.display_order ASC, mi.name ASC';
+    }
+
+    /** Clamp a stock or threshold value to a safe unsigned range. */
+    private function normaliseStock(mixed $value, int $max): int
+    {
+        if (!is_numeric($value)) {
+            return 0;
+        }
+
+        return max(0, min($max, (int) $value));
     }
 
     /** @throws InvalidArgumentException */
@@ -378,7 +504,7 @@ final class MenuItem
         $row['stock_remaining'] = $remaining === null ? null : (int) $remaining;
         $row['low_stock_threshold'] = $threshold === null ? 5 : (int) $threshold;
 
-        if ($row['stock_remaining'] === null) {
+        if ($row['stock_total'] === 0) {
             $row['stock_state'] = self::STOCK_UNAVAILABLE;
         } elseif ($row['stock_remaining'] === 0) {
             $row['stock_state'] = self::STOCK_OUT;

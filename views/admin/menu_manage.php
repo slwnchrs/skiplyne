@@ -2,6 +2,9 @@
 /**
  * Admin menu management: item form, category panel and catalogue table.
  *
+ * Stock limits live here now (the daily inventory screen was retired) and the
+ * edit form opens as a dropdown panel under the selected row.
+ *
  * @var list<array<string, mixed>> $items
  * @var list<array<string, mixed>> $categories
  * @var array{total: int, active: int, archived: int, low: int, sold_out: int, not_stocked: int} $stats
@@ -51,25 +54,180 @@ $categoryAction = is_array($categoryForm)
     ? url('admin/categories/' . $categoryForm['id'])
     : url('admin/categories');
 
-$keepFormOpen = $isEdit || $errors !== [];
+$keepFormOpen = $errors !== [];
+
+/**
+ * Render the editable fields shared by the create drawer and the row dropdowns.
+ *
+ * @param array<string, mixed>|null $item
+ */
+$renderFields = static function (?array $item) use ($field, $errorFor, $selected, $checked, $categories, $isEdit, $errors, $old): void {
+    $source = $isEdit && is_array($item) ? $item : null;
+    $value = static function (string $key, mixed $default = '') use ($source, $old, $field): mixed {
+        if ($source !== null && $old === []) {
+            return $field($key, $item[$key] ?? $default);
+        }
+
+        return $field($key, $default);
+    };
+
+    $price = $value('price', '');
+    $priceText = $price === '' || $price === null ? '' : number_format((float) $price, 2, '.', '');
+    $localActive = array_key_exists('is_active', $old)
+        ? (bool) $old['is_active']
+        : ($source !== null ? (bool) $source['is_active'] : true);
+    ?>
+    <div class="admin-form-row">
+        <div class="form-field <?= $errorFor('name') !== '' ? 'form-field--error' : '' ?>">
+            <label for="item-name-<?= $source !== null ? (int) $source['id'] : 'new' ?>">Item name</label>
+            <input
+                class="input"
+                id="item-name-<?= $source !== null ? (int) $source['id'] : 'new' ?>"
+                name="name"
+                type="text"
+                maxlength="150"
+                required
+                value="<?= e((string) $value('name', '')) ?>"
+                placeholder="e.g. Jollof rice with chicken"
+            >
+            <?php if ($errorFor('name') !== ''): ?>
+                <p class="form-error"><?= e($errorFor('name')) ?></p>
+            <?php endif; ?>
+        </div>
+
+        <div class="form-field <?= $errorFor('category_id') !== '' ? 'form-field--error' : '' ?>">
+            <label for="item-category-<?= $source !== null ? (int) $source['id'] : 'new' ?>">Category</label>
+            <select class="input" id="item-category-<?= $source !== null ? (int) $source['id'] : 'new' ?>" name="category_id">
+                <option value="">Uncategorised</option>
+                <?php $selectedCategoryId = $value('category_id', null); ?>
+                <?php foreach ($categories as $category): ?>
+                    <option
+                        value="<?= e((string) $category['id']) ?>"
+                        <?= $selected($selectedCategoryId !== null && (int) $selectedCategoryId === (int) $category['id']) ?>
+                    >
+                        <?= e((string) $category['name']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+            <?php if ($errorFor('category_id') !== ''): ?>
+                <p class="form-error"><?= e($errorFor('category_id')) ?></p>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <div class="admin-form-row">
+        <div class="form-field <?= $errorFor('price') !== '' ? 'form-field--error' : '' ?>">
+            <label for="item-price-<?= $source !== null ? (int) $source['id'] : 'new' ?>">Price (<?= e((string) config('app.canteen.currency', 'PHP')) ?>)</label>
+            <input
+                class="input"
+                id="item-price-<?= $source !== null ? (int) $source['id'] : 'new' ?>"
+                name="price"
+                type="number"
+                min="0"
+                max="9999999.99"
+                step="0.01"
+                inputmode="decimal"
+                required
+                value="<?= e($priceText) ?>"
+                placeholder="450.00"
+            >
+            <?php if ($errorFor('price') !== ''): ?>
+                <p class="form-error"><?= e($errorFor('price')) ?></p>
+            <?php endif; ?>
+        </div>
+
+        <div class="form-field <?= $errorFor('stock_total') !== '' ? 'form-field--error' : '' ?>">
+            <label for="item-stock-<?= $source !== null ? (int) $source['id'] : 'new' ?>">Stock limit</label>
+            <input
+                class="input"
+                id="item-stock-<?= $source !== null ? (int) $source['id'] : 'new' ?>"
+                name="stock_total"
+                type="number"
+                min="0"
+                max="100000"
+                step="1"
+                value="<?= e((string) $value('stock_total', 0)) ?>"
+            >
+            <?php if ($errorFor('stock_total') !== ''): ?>
+                <p class="form-error"><?= e($errorFor('stock_total')) ?></p>
+            <?php endif; ?>
+        </div>
+
+        <div class="form-field <?= $errorFor('low_stock_threshold') !== '' ? 'form-field--error' : '' ?>">
+            <label for="item-threshold-<?= $source !== null ? (int) $source['id'] : 'new' ?>">Low stock at</label>
+            <input
+                class="input"
+                id="item-threshold-<?= $source !== null ? (int) $source['id'] : 'new' ?>"
+                name="low_stock_threshold"
+                type="number"
+                min="0"
+                max="1000"
+                step="1"
+                value="<?= e((string) $value('low_stock_threshold', 5)) ?>"
+            >
+            <?php if ($errorFor('low_stock_threshold') !== ''): ?>
+                <p class="form-error"><?= e($errorFor('low_stock_threshold')) ?></p>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <div class="form-field <?= $errorFor('description') !== '' ? 'form-field--error' : '' ?>">
+        <label for="item-description-<?= $source !== null ? (int) $source['id'] : 'new' ?>">Description <span class="muted">(optional)</span></label>
+        <textarea
+            class="input"
+            id="item-description-<?= $source !== null ? (int) $source['id'] : 'new' ?>"
+            name="description"
+            rows="2"
+            maxlength="2000"
+            placeholder="A short description students will see on the menu."
+        ><?= e((string) $value('description', '')) ?></textarea>
+        <?php if ($errorFor('description') !== ''): ?>
+            <p class="form-error"><?= e($errorFor('description')) ?></p>
+        <?php endif; ?>
+    </div>
+
+    <div class="admin-form-row">
+        <div class="form-field <?= $errorFor('image') !== '' ? 'form-field--error' : '' ?>">
+            <label for="item-image-<?= $source !== null ? (int) $source['id'] : 'new' ?>">Food photo <span class="muted">(optional)</span></label>
+            <input
+                class="input input--file"
+                id="item-image-<?= $source !== null ? (int) $source['id'] : 'new' ?>"
+                name="image"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+            >
+            <?php if ($errorFor('image') !== ''): ?>
+                <p class="form-error"><?= e($errorFor('image')) ?></p>
+            <?php endif; ?>
+        </div>
+
+        <label class="switch-field switch-field--card" for="item-active-<?= $source !== null ? (int) $source['id'] : 'new' ?>">
+            <input
+                id="item-active-<?= $source !== null ? (int) $source['id'] : 'new' ?>"
+                name="is_active"
+                type="checkbox"
+                value="1"
+                <?= $checked($localActive) ?>
+            >
+            <span>
+                <strong>Available on the menu</strong>
+                <small>Uncheck to hide the item without deleting its order history.</small>
+            </span>
+        </label>
+    </div>
+    <?php
+};
 ?>
 <div class="container admin-shell">
     <header class="page-head admin-head">
         <div>
-            <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> Admin &middot; menu</p>
+            <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span> Menu management</p>
             <h1>Menu items</h1>
             <p class="page-head__lede">
-                Publish dishes, keep prices current and organise the categories students
-                browse. Stock for <?= e(date('j M Y', strtotime($today))) ?> lives on the
-                <a href="<?= e(url('admin/inventory?date=' . rawurlencode($today))) ?>">daily inventory</a> screen.
+                Publish dishes, set today&rsquo;s stock and organise the categories students browse.
+                Stock and the sold-out count now live on this screen.
             </p>
         </div>
-
-        <nav class="admin-tabs" aria-label="Admin sections">
-            <a class="admin-tab" href="<?= e(url('admin')) ?>">Dashboard</a>
-            <a class="admin-tab is-active" href="<?= e(url('admin/menu')) ?>" aria-current="page">Menu Items</a>
-            <a class="admin-tab" href="<?= e(url('admin/inventory')) ?>">Daily Inventory</a>
-        </nav>
     </header>
 
     <dl class="admin-stats" aria-label="Menu summary">
@@ -91,153 +249,31 @@ $keepFormOpen = $isEdit || $errors !== [];
         </div>
     </dl>
 
-    <details class="panel admin-drawer" id="item-form" <?= $keepFormOpen ? 'open' : '' ?>>
-        <summary class="admin-drawer__summary">
-            <span>
-                <span class="panel__eyebrow"><?= $isEdit ? 'Editing item' : 'New item' ?></span>
-                <strong><?= $isEdit ? 'Update “' . e((string) $editingItem['name']) . '”' : 'Add a menu item' ?></strong>
-            </span>
-            <span class="admin-drawer__toggle" aria-hidden="true"><?= $isEdit ? 'Close' : 'Open form' ?></span>
-        </summary>
+    <?php if (!$isEdit): ?>
+        <details class="panel admin-drawer" id="item-form" <?= $keepFormOpen ? 'open' : '' ?>>
+            <summary class="admin-drawer__summary">
+                <span>
+                    <span class="panel__eyebrow">New item</span>
+                    <strong>Add a menu item</strong>
+                </span>
+                <span class="admin-drawer__toggle" aria-hidden="true">Open form</span>
+            </summary>
 
-        <div class="admin-drawer__body">
-            <?php if (!empty($errors['form'])): ?>
-                <div class="alert alert--error" role="alert"><?= e($errors['form']) ?></div>
-            <?php endif; ?>
-
-            <form class="form" method="post" action="<?= e($formAction) ?>" enctype="multipart/form-data">
-                <?= Sanitizer::csrfField() ?>
-
-                <div class="admin-form-row">
-                    <div class="form-field <?= $errorFor('name') !== '' ? 'form-field--error' : '' ?>">
-                        <label for="item-name">Item name</label>
-                        <input
-                            class="input"
-                            id="item-name"
-                            name="name"
-                            type="text"
-                            maxlength="150"
-                            required
-                            value="<?= e((string) $field('name', '')) ?>"
-                            placeholder="e.g. Jollof rice with chicken"
-                        >
-                        <?php if ($errorFor('name') !== ''): ?>
-                            <p class="form-error"><?= e($errorFor('name')) ?></p>
-                        <?php endif; ?>
-                    </div>
-
-                    <div class="form-field <?= $errorFor('category_id') !== '' ? 'form-field--error' : '' ?>">
-                        <label for="item-category">Category</label>
-                        <select class="input" id="item-category" name="category_id">
-                            <option value="">Uncategorised</option>
-                            <?php $selectedCategoryId = $field('category_id', null); ?>
-                            <?php foreach ($categories as $category): ?>
-                                <option
-                                    value="<?= e((string) $category['id']) ?>"
-                                    <?= $selected($selectedCategoryId !== null && (int) $selectedCategoryId === (int) $category['id']) ?>
-                                >
-                                    <?= e((string) $category['name']) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                        <?php if ($errorFor('category_id') !== ''): ?>
-                            <p class="form-error"><?= e($errorFor('category_id')) ?></p>
-                        <?php endif; ?>
-                    </div>
-                </div>
-
-                <div class="admin-form-row">
-                    <div class="form-field <?= $errorFor('price') !== '' ? 'form-field--error' : '' ?>">
-                        <label for="item-price">Price (<?= e((string) config('app.canteen.currency', 'PHP')) ?>)</label>
-                        <input
-                            class="input"
-                            id="item-price"
-                            name="price"
-                            type="number"
-                            min="0"
-                            max="9999999.99"
-                            step="0.01"
-                            inputmode="decimal"
-                            required
-                            value="<?= e($priceValue) ?>"
-                            placeholder="450.00"
-                        >
-                        <?php if ($errorFor('price') !== ''): ?>
-                            <p class="form-error"><?= e($errorFor('price')) ?></p>
-                        <?php endif; ?>
-                    </div>
-                </div>
-
-                <div class="form-field <?= $errorFor('description') !== '' ? 'form-field--error' : '' ?>">
-                    <label for="item-description">Description <span class="muted">(optional)</span></label>
-                    <textarea
-                        class="input"
-                        id="item-description"
-                        name="description"
-                        rows="3"
-                        maxlength="2000"
-                        placeholder="A short description students will see on the menu."
-                    ><?= e((string) $field('description', '')) ?></textarea>
-                    <?php if ($errorFor('description') !== ''): ?>
-                        <p class="form-error"><?= e($errorFor('description')) ?></p>
-                    <?php endif; ?>
-                </div>
-
-                <div class="admin-form-row">
-                    <div class="form-field <?= $errorFor('image') !== '' ? 'form-field--error' : '' ?>">
-                        <label for="item-image">Food photo <span class="muted">(optional)</span></label>
-                        <input
-                            class="input input--file"
-                            id="item-image"
-                            name="image"
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp,image/gif"
-                        >
-                        <p class="form-hint">
-                            JPG, PNG, WebP or GIF, up to
-                            <?= e(number_format(((int) config('app.uploads.max_size', 2097152)) / 1048576, 1)) ?> MB.
-                        </p>
-                        <?php if ($errorFor('image') !== ''): ?>
-                            <p class="form-error"><?= e($errorFor('image')) ?></p>
-                        <?php endif; ?>
-                    </div>
-
-                    <label class="switch-field switch-field--card" for="item-active">
-                        <input
-                            id="item-active"
-                            name="is_active"
-                            type="checkbox"
-                            value="1"
-                            <?= $checked($isActive) ?>
-                        >
-                        <span>
-                            <strong>Available on the menu</strong>
-                            <small>Uncheck to hide the item without deleting its order history.</small>
-                        </span>
-                    </label>
-                </div>
-
-                <?php if ($currentImage !== null): ?>
-                    <div class="image-preview">
-                        <img src="<?= e($currentImage) ?>" alt="Current image for <?= e((string) $editingItem['name']) ?>">
-                        <label class="checkbox-field">
-                            <input type="checkbox" name="remove_image" value="1">
-                            Remove this image when saving
-                        </label>
-                    </div>
+            <div class="admin-drawer__body">
+                <?php if (!empty($errors['form'])): ?>
+                    <div class="alert alert--error" role="alert"><?= e($errors['form']) ?></div>
                 <?php endif; ?>
 
-                <div class="form-actions">
-                    <button class="btn btn--primary" type="submit">
-                        <?= $isEdit ? 'Save changes' : 'Add item to menu' ?>
-                    </button>
-                    <?php if ($isEdit): ?>
-                        <a class="btn btn--ghost" href="<?= e(url('admin/menu')) ?>">Discard</a>
-                    <?php endif; ?>
-                </div>
-            </form>
-        </div>
-    </details>
+                <form class="form" method="post" action="<?= e(url('admin/menu')) ?>" enctype="multipart/form-data">
+                    <?= Sanitizer::csrfField() ?>
+                    <?php $renderFields(null); ?>
+                    <div class="form-actions">
+                        <button class="btn btn--primary" type="submit">Add item to menu</button>
+                    </div>
+                </form>
+            </div>
+        </details>
+    <?php endif; ?>
 
     <section class="panel" aria-labelledby="catalogue-heading">
         <div class="panel__head">
@@ -253,89 +289,158 @@ $keepFormOpen = $isEdit || $errors !== [];
                 <p>The menu is empty. Add your first item using the form above.</p>
             </div>
         <?php else: ?>
-            <div class="table-wrap">
-                <table class="route-table admin-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Item</th>
-                            <th scope="col">Category</th>
-                            <th scope="col">Price</th>
-                            <th scope="col">Availability</th>
-                            <th scope="col"><span class="sr-only">Actions</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($items as $item): ?>
-                            <?php
-                            [$stockClass, $stockText] = match ($item['stock_state']) {
-                                MenuItem::STOCK_AVAILABLE => [
-                                    'badge--success',
-                                    $item['stock_remaining'] . ' left',
-                                ],
-                                MenuItem::STOCK_LOW => [
-                                    'badge--warning',
-                                    'Low: ' . $item['stock_remaining'] . ' left',
-                                ],
-                                MenuItem::STOCK_OUT => ['badge--danger', 'Sold out'],
-                                default => ['badge--neutral', 'Not stocked'],
-                            };
-
-                            $thumbUrl = media_url((string) ($item['image_path'] ?? ''));
-                            ?>
+            <form method="post" action="<?= e(url('admin/menu/stock')) ?>" class="stock-form">
+                <?= Sanitizer::csrfField() ?>
+                <div class="table-wrap">
+                    <table class="route-table admin-table">
+                        <thead>
                             <tr>
-                                <td>
-                                    <div class="admin-item">
-                                        <span class="admin-thumb">
-                                            <?php if ($thumbUrl !== null): ?>
-                                                <img src="<?= e($thumbUrl) ?>" alt="" loading="lazy">
-                                            <?php else: ?>
-                                                <span aria-hidden="true"><?= e(mb_strtoupper(mb_substr((string) $item['name'], 0, 2))) ?></span>
-                                            <?php endif; ?>
-                                        </span>
-                                        <span class="admin-item__text">
-                                            <strong><?= e((string) $item['name']) ?></strong>
-                                            <small><?= e((string) $item['slug']) ?></small>
-                                        </span>
-                                    </div>
-                                </td>
-                                <td><?= e((string) ($item['category_name'] ?? 'Uncategorised')) ?></td>
-                                <td><strong><?= e(money($item['price'])) ?></strong></td>
-                                <td>
-                                    <div class="admin-availability">
-                                        <span class="badge <?= $item['is_active'] ? 'badge--success' : 'badge--neutral' ?>">
-                                            <?= $item['is_active'] ? 'Live' : 'Archived' ?>
-                                        </span>
-                                        <span class="badge <?= e($stockClass) ?>"><?= e($stockText) ?></span>
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="table-actions">
-                                        <a class="btn btn--ghost btn--sm"
-                                           href="<?= e(url('admin/menu/' . $item['id'] . '/edit')) ?>">
-                                            Edit
-                                        </a>
-
-                                        <form method="post" action="<?= e(url('admin/menu/' . $item['id'] . '/toggle')) ?>">
-                                            <?= Sanitizer::csrfField() ?>
-                                            <button class="btn btn--ghost btn--sm" type="submit">
-                                                <?= $item['is_active'] ? 'Archive' : 'Restore' ?>
-                                            </button>
-                                        </form>
-
-                                        <form
-                                            method="post"
-                                            action="<?= e(url('admin/menu/' . $item['id'] . '/delete')) ?>"
-                                            onsubmit="return confirm('Delete this menu item? Past orders keep their receipt snapshot.');"
-                                        >
-                                            <?= Sanitizer::csrfField() ?>
-                                            <button class="btn btn--danger btn--sm" type="submit">Delete</button>
-                                        </form>
-                                    </div>
-                                </td>
+                                <th scope="col">Item</th>
+                                <th scope="col">Category</th>
+                                <th scope="col">Price</th>
+                                <th scope="col">Stock / Low at</th>
+                                <th scope="col">Availability</th>
+                                <th scope="col"><span class="sr-only">Actions</span></th>
                             </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($items as $item): ?>
+                                <?php
+                                [$stockClass, $stockText] = match ($item['stock_state']) {
+                                    MenuItem::STOCK_AVAILABLE => ['badge--success', $item['stock_remaining'] . ' left'],
+                                    MenuItem::STOCK_LOW => ['badge--warning', 'Low: ' . $item['stock_remaining'] . ' left'],
+                                    MenuItem::STOCK_OUT => ['badge--danger', 'Sold out'],
+                                    default => ['badge--neutral', 'Not stocked'],
+                                };
+
+                                $thumbUrl = media_url((string) ($item['image_path'] ?? ''));
+                                ?>
+                                <tr>
+                                    <td>
+                                        <div class="admin-item">
+                                            <span class="admin-thumb">
+                                                <?php if ($thumbUrl !== null): ?>
+                                                    <img src="<?= e($thumbUrl) ?>" alt="" loading="lazy">
+                                                <?php else: ?>
+                                                    <span aria-hidden="true"><?= e(mb_strtoupper(mb_substr((string) $item['name'], 0, 2))) ?></span>
+                                                <?php endif; ?>
+                                            </span>
+                                            <span class="admin-item__text">
+                                                <strong><?= e((string) $item['name']) ?></strong>
+                                                <small><?= e((string) $item['slug']) ?></small>
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td><?= e((string) ($item['category_name'] ?? 'Uncategorised')) ?></td>
+                                    <td><strong><?= e(money($item['price'])) ?></strong></td>
+                                    <td class="inventory-input-cell">
+                                        <label class="sr-only" for="stock-<?= e((string) $item['id']) ?>">Stock limit for <?= e((string) $item['name']) ?></label>
+                                        <input
+                                            class="input input--number"
+                                            id="stock-<?= e((string) $item['id']) ?>"
+                                            name="stocks[<?= e((string) $item['id']) ?>]"
+                                            type="number"
+                                            min="0"
+                                            max="100000"
+                                            step="1"
+                                            value="<?= e((string) $item['stock_total']) ?>"
+                                            placeholder="Limit"
+                                        >
+                                        <label class="sr-only" for="threshold-<?= e((string) $item['id']) ?>">Low stock at for <?= e((string) $item['name']) ?></label>
+                                        <input
+                                            class="input input--number inventory-threshold"
+                                            id="threshold-<?= e((string) $item['id']) ?>"
+                                            name="thresholds[<?= e((string) $item['id']) ?>]"
+                                            type="number"
+                                            min="0"
+                                            max="1000"
+                                            step="1"
+                                            value="<?= e((string) $item['low_stock_threshold']) ?>"
+                                            placeholder="Low at"
+                                        >
+                                    </td>
+                                    <td>
+                                        <div class="admin-availability">
+                                            <span class="badge <?= e($stockClass) ?>"><?= e($stockText) ?></span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="table-actions">
+                                            <button
+                                                type="button"
+                                                class="btn btn--ghost btn--sm"
+                                                data-edit-toggle="<?= e((string) $item['id']) ?>"
+                                                aria-expanded="<?= $isEdit && (int) $editingItem['id'] === (int) $item['id'] ? 'true' : 'false' ?>"
+                                            >
+                                                Edit
+                                            </button>
+
+                                            <form method="post" action="<?= e(url('admin/menu/' . $item['id'] . '/toggle')) ?>">
+                                                <?= Sanitizer::csrfField() ?>
+                                                <button class="btn btn--ghost btn--sm" type="submit">
+                                                    <?= $item['is_active'] ? 'Archive' : 'Restore' ?>
+                                                </button>
+                                            </form>
+
+                                            <form
+                                                method="post"
+                                                action="<?= e(url('admin/menu/' . $item['id'] . '/delete')) ?>"
+                                                onsubmit="return confirm('Delete this menu item? Past orders keep their receipt snapshot.');"
+                                            >
+                                                <?= Sanitizer::csrfField() ?>
+                                                <button class="btn btn--danger btn--sm" type="submit">Delete</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="inventory-actions">
+                    <p class="form-hint">Enter <strong>0</strong> to mark an item as sold out.</p>
+                    <button class="btn btn--primary" type="submit">Save stock</button>
+                </div>
+            </form>
+
+            <div class="admin-edit-panels">
+                <?php foreach ($items as $item): ?>
+                    <?php $panelOpen = $isEdit && (int) $editingItem['id'] === (int) $item['id']; ?>
+                    <section
+                        class="admin-edit-panel"
+                        id="edit-panel-<?= e((string) $item['id']) ?>"
+                        data-edit-panel="<?= e((string) $item['id']) ?>"
+                        <?= $panelOpen ? '' : 'hidden' ?>
+                        aria-label="Edit <?= e((string) $item['name']) ?>"
+                    >
+                        <div class="panel__head">
+                            <div>
+                                <p class="panel__eyebrow">Edit item</p>
+                                <h3><?= e((string) $item['name']) ?></h3>
+                            </div>
+                            <button type="button" class="btn btn--ghost btn--sm" data-edit-close aria-label="Close edit form">&times;</button>
+                        </div>
+
+                        <form class="form" method="post" action="<?= e(url('admin/menu/' . $item['id'])) ?>" enctype="multipart/form-data">
+                            <?= Sanitizer::csrfField() ?>
+                            <?php $renderFields($panelOpen ? $editingItem : $item); ?>
+                            <?php if ($panelOpen && $currentImage !== null): ?>
+                                <div class="image-preview">
+                                    <img src="<?= e($currentImage) ?>" alt="Current image for <?= e((string) $editingItem['name']) ?>">
+                                    <label class="checkbox-field">
+                                        <input type="checkbox" name="remove_image" value="1">
+                                        Remove this image when saving
+                                    </label>
+                                </div>
+                            <?php endif; ?>
+                            <div class="form-actions">
+                                <button class="btn btn--primary" type="submit">Save changes</button>
+                                <a class="btn btn--ghost" href="<?= e(url('admin/menu')) ?>">Discard</a>
+                            </div>
+                        </form>
+                    </section>
+                <?php endforeach; ?>
             </div>
         <?php endif; ?>
     </section>

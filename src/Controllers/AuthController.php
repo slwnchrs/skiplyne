@@ -119,7 +119,6 @@ final class AuthController
         return $this->renderRegister([], [
             'full_name' => (string) Flash::old('full_name', ''),
             'email' => (string) Flash::old('email', ''),
-            'role' => (string) Flash::old('role', User::ROLE_STUDENT),
         ]);
     }
 
@@ -138,7 +137,6 @@ final class AuthController
         $old = [
             'full_name' => Sanitizer::text($request->input('full_name', ''), 120),
             'email' => Sanitizer::email($request->input('email', '')),
-            'role' => Sanitizer::role($request->input('role', User::ROLE_STUDENT)),
         ];
 
         if (!Sanitizer::verifyRequest($request)) {
@@ -164,10 +162,6 @@ final class AuthController
             $errors['email'] = 'Enter a valid email address.';
         }
 
-        if (!in_array($old['role'], User::REGISTERABLE_ROLES, true)) {
-            $errors['role'] = 'Choose whether you are a student or a teacher.';
-        }
-
         if (strlen($rawPassword) < 8) {
             $errors['password'] = 'Use at least 8 characters for your password.';
         } elseif (strlen($rawPassword) > 72) {
@@ -189,7 +183,8 @@ final class AuthController
         }
 
         try {
-            $user = $this->users->create($old['full_name'], $old['email'], $password, $old['role']);
+            // Self-registration always creates a customer (student) account.
+            $user = $this->users->create($old['full_name'], $old['email'], $password, User::ROLE_STUDENT);
         } catch (PDOException $exception) {
             // A concurrent registration can still collide on the unique email.
             if ((string) $exception->getCode() === '23000') {
@@ -280,10 +275,6 @@ final class AuthController
         return View::page('auth.register', [
             'errors' => $errors,
             'old' => $old,
-            'roles' => [
-                User::ROLE_STUDENT => User::roleLabel(User::ROLE_STUDENT),
-                User::ROLE_TEACHER => User::roleLabel(User::ROLE_TEACHER),
-            ],
         ], [
             'title' => 'Create account',
             'body_class' => 'page-auth',

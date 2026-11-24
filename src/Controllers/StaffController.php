@@ -49,6 +49,30 @@ final class StaffController
     }
 
     /**
+     * Printable invoice for a completed order.
+     *
+     * The pickup time on this invoice is the timestamp recorded when staff
+     * handed the order over, not a slot chosen at checkout.
+     */
+    public function invoice(Request $request): Response
+    {
+        $orderId = Sanitizer::int($request->route('id'), 1);
+        $order = $orderId === null ? null : $this->orders->find($orderId);
+
+        if ($order === null) {
+            throw HttpException::notFound('That order could not be found.');
+        }
+
+        return View::page('staff.invoice', [
+            'order' => $order,
+        ], [
+            'title' => 'Invoice ' . $order['order_number'],
+            'body_class' => 'page-invoice',
+            'styles' => ['invoice.css'],
+        ]);
+    }
+
+    /**
      * JSON feed used to refresh the queue without a full page reload.
      *
      * The card markup is rendered server-side and returned as an HTML fragment,
@@ -152,7 +176,7 @@ final class StaffController
         return match ((string) ($order['status'] ?? '')) {
             Order::STATUS_PREPARING => 'Order ' . $number . ' is now being prepared.',
             Order::STATUS_READY => 'Order ' . $number . ' is ready for pickup.',
-            Order::STATUS_COMPLETED => 'Order ' . $number . ' has been completed.',
+            Order::STATUS_COMPLETED => 'Order ' . $number . ' was handed over. Pickup time recorded on the invoice.',
             Order::STATUS_CANCELLED => 'Order ' . $number . ' was cancelled and its stock was returned.',
             default => 'Order ' . $number . ' was updated.',
         };

@@ -230,6 +230,72 @@ final class ItemController
         return Response::redirect('/admin/menu');
     }
 
+    /** Save stock limits entered directly in the Menu items table. */
+    public function updateStock(Request $request): Response
+    {
+        $this->verifyCsrf($request);
+
+        $rawStocks = $request->input('stocks', []);
+        $rawThresholds = $request->input('thresholds', []);
+
+        if (!is_array($rawStocks) || !is_array($rawThresholds)) {
+            Flash::error('The stock form was malformed. Please try again.');
+
+            return Response::redirect('/admin/menu');
+        }
+
+        $validIds = [];
+        foreach ($this->items->allForAdmin(null, true) as $item) {
+            $validIds[(int) $item['id']] = true;
+        }
+
+        $totals = [];
+        $thresholds = [];
+
+        foreach ($rawStocks as $rawId => $rawTotal) {
+            $id = Sanitizer::int($rawId, 1);
+
+            if ($id === null || !isset($validIds[$id]) || $rawTotal === '' || $rawTotal === null) {
+                continue;
+            }
+
+            $total = Sanitizer::int($rawTotal, 0, 100000);
+
+            if ($total === null) {
+                Flash::error('Stock limits must be whole numbers from 0 to 100,000.');
+
+                return Response::redirect('/admin/menu');
+            }
+
+            $totals[$id] = $total;
+
+            $rawThreshold = $rawThresholds[$id] ?? null;
+
+            if ($rawThreshold !== null && $rawThreshold !== '') {
+                $threshold = Sanitizer::int($rawThreshold, 0, 1000);
+
+                if ($threshold === null) {
+                    Flash::error('Low-stock values must be whole numbers from 0 to 1,000.');
+
+                    return Response::redirect('/admin/menu');
+                }
+
+                $thresholds[$id] = $threshold;
+            }
+        }
+
+        if ($totals === []) {
+            Flash::warning('No stock values were submitted, so nothing changed.');
+
+            return Response::redirect('/admin/menu');
+        }
+
+        $written = $this->items->bulkSetStock($totals, $thresholds);
+        Flash::success($written . ' stock ' . ($written === 1 ? 'limit was' : 'limits were') . ' updated.');
+
+        return Response::redirect('/admin/menu');
+    }
+
     /**
      * Render the shared admin menu page.
      *
@@ -305,6 +371,10 @@ final class ItemController
         $rawCategory = $request->input('category_id');
         $displayOrder = Sanitizer::int($request->input('display_order', 0), 0, 9999) ?? 0;
         $isActive = Sanitizer::bool($request->input('is_active', false));
+        $rawStock = trim((string) $request->input('stock_total', ''));
+        $rawThreshold = trim((string) $request->input('low_stock_threshold', ''));
+        $stockTotal = $rawStock === '' ? 0 : Sanitizer::int($rawStock, 0, 100000);
+        $threshold = $rawThreshold === '' ? 5 : Sanitizer::int($rawThreshold, 0, 1000);
 
         $categoryId = ($rawCategory === null || $rawCategory === '' || $rawCategory === '0')
             ? null
@@ -334,6 +404,14 @@ final class ItemController
             $errors['description'] = 'Keep the description to 2,000 characters or fewer.';
         }
 
+        if ($rawStock !== '' && $stockTotal === null) {
+            $errors['stock_total'] = 'Enter a stock limit from 0 to 100,000.';
+        }
+
+        if ($rawThreshold !== '' && $threshold === null) {
+            $errors['low_stock_threshold'] = 'Enter a low-stock value from 0 to 1,000.';
+        }
+
         return [[
             'name' => $name,
             'category_id' => $categoryId,
@@ -341,6 +419,8 @@ final class ItemController
             'price' => $price,
             'display_order' => $displayOrder,
             'is_active' => $isActive,
+            'stock_total' => $stockTotal ?? 0,
+            'low_stock_threshold' => $threshold ?? 5,
         ], $errors];
     }
 

@@ -18,14 +18,14 @@ $memberSince = !empty($user['created_at'])
 
 $nextSteps = match ((string) $user['role']) {
     'admin' => [
-        ['Kitchen queue', 'Jump onto the service board and move orders through the pass.', 'Live'],
-        ['Menu management', 'Add, edit and archive food items with image uploads.', 'Live'],
-        ['Daily inventory', 'Set stock limits for today’s service and spot low stock.', 'Live'],
+        ['Kitchen queue', 'Jump onto the service board and hand orders to customers.', 'Live'],
+        ['Menu management', 'Add, edit, archive and stock food items with image uploads.', 'Live'],
+        ['Service shift', 'Record shift start/end times and review the sales graph.', 'Live'],
     ],
     'staff' => [
-        ['Kitchen queue', 'Move orders from pending through preparing to ready for pickup.', 'Live'],
+        ['Kitchen queue', 'Work through the order cards at the pass.', 'Live'],
         ['Touch-friendly controls', 'Large status buttons built for a busy counter.', 'Live'],
-        ['Live updates', 'The queue refreshes itself while you work.', 'Live'],
+        ['Printable invoices', 'Record the actual pickup time when you hand over an order.', 'Live'],
     ],
     default => [
         ['Browse the menu', 'Filter by category and see live stock availability.', 'Live'],

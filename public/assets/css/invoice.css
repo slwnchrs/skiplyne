@@ -1,0 +1,33 @@
+/* Print rules for the staff invoice. Loaded after updates.css. */
+@media print {
+    body {
+        background: #fff !important;
+    }
+
+    .site-header,
+    .site-footer,
+    .site-nav,
+    .no-print,
+    .invoice-actions,
+    .flash-stack,
+    .cart-toast {
+        display: none !important;
+    }
+
+    .site-main {
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .invoice-shell {
+        padding: 0 !important;
+    }
+
+    .invoice-paper {
+        border: 0;
+        box-shadow: none;
+        border-radius: 0;
+        padding: 0;
+        max-width: none;
+    }
+}

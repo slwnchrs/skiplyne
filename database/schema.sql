@@ -67,6 +67,10 @@ CREATE TABLE IF NOT EXISTS menu_items (
     image_path     VARCHAR(255) NULL DEFAULT NULL,
     is_active      TINYINT(1) NOT NULL DEFAULT 1,
     display_order  INT UNSIGNED NOT NULL DEFAULT 0,
+    -- Stock was merged in from the retired daily_inventory screen.
+    stock_total          INT UNSIGNED NOT NULL DEFAULT 0,
+    stock_remaining      INT UNSIGNED NOT NULL DEFAULT 0,
+    low_stock_threshold  INT UNSIGNED NOT NULL DEFAULT 5,
     created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -79,27 +83,28 @@ CREATE TABLE IF NOT EXISTS menu_items (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------
--- Daily inventory
+-- Service shifts & app settings
 -- ---------------------------------------------------------------------------
--- Stock is tracked per item, per calendar day. Orders deduct stock_remaining
--- inside the order transaction so two students can never oversell the same
--- portion. A row may be seeded from the previous day by the admin screen.
+-- A shift is the admin's recorded start/end of service for one calendar day.
+-- These timestamps feed the admin sales graph; "sold out today" is no longer a
+-- standalone flag. app_settings holds the admin-uploaded cashless QR image.
 -- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS daily_inventory (
-    id                    INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    menu_item_id          INT UNSIGNED NOT NULL,
-    inventory_date        DATE NOT NULL,
-    stock_total           INT UNSIGNED NOT NULL DEFAULT 0,
-    stock_remaining       INT UNSIGNED NOT NULL DEFAULT 0,
-    low_stock_threshold   INT UNSIGNED NOT NULL DEFAULT 5,
-    created_at            TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at            TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+CREATE TABLE IF NOT EXISTS service_shifts (
+    id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    shift_date   DATE NOT NULL,
+    started_at   DATETIME NULL DEFAULT NULL,
+    ended_at     DATETIME NULL DEFAULT NULL,
+    created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    UNIQUE KEY uq_inventory_item_date (menu_item_id, inventory_date),
-    KEY idx_inventory_date (inventory_date),
-    CONSTRAINT fk_inventory_menu_item
-        FOREIGN KEY (menu_item_id) REFERENCES menu_items (id)
-        ON DELETE CASCADE ON UPDATE CASCADE
+    UNIQUE KEY uq_service_shift_date (shift_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS app_settings (
+    setting_key    VARCHAR(64) NOT NULL,
+    setting_value  TEXT NULL DEFAULT NULL,
+    updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (setting_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------
@@ -109,7 +114,10 @@ CREATE TABLE IF NOT EXISTS orders (
     id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     order_number   VARCHAR(24) NOT NULL,
     user_id        INT UNSIGNED NOT NULL,
-    pickup_time    DATETIME NOT NULL,
+    -- Filled in only when the customer actually collects the order and staff
+    -- prints the invoice; NULL while the order is still in the kitchen.
+    pickup_time    DATETIME NULL DEFAULT NULL,
+    payment_method ENUM('cash', 'cashless') NOT NULL DEFAULT 'cash',
     status         ENUM('pending', 'preparing', 'ready_for_pickup', 'completed', 'cancelled')
                    NOT NULL DEFAULT 'pending',
     item_count     INT UNSIGNED NOT NULL DEFAULT 0,

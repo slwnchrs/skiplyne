@@ -21,7 +21,7 @@ $pageScripts = $pageScripts ?? [];
 <?php if (Auth::canOrder()): ?>
     <?php
     $cartGlobalConfig = json_encode([
-        'storageKey' => \App\Models\Order::CART_STORAGE_KEY,
+        'storageKey' => \App\Models\Order::cartStorageKey((int) Auth::id()),
         'maxItems' => max(1, (int) config('app.canteen.max_items_per_order', 20)),
         'currencySymbol' => (string) config('app.canteen.currency_symbol', '₱'),
     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?: '{}';
@@ -30,6 +30,7 @@ $pageScripts = $pageScripts ?? [];
     <div class="cart-toast" data-cart-toast role="status" aria-live="polite" hidden></div>
     <script src="<?= e(asset('js/cart.js')) ?>" defer></script>
 <?php endif; ?>
+<script src="<?= e(asset('js/ui.js')) ?>" defer></script>
 <?php foreach ($pageScripts as $script): ?>
     <script src="<?= e(asset('js/' . $script)) ?>" defer></script>
 <?php endforeach; ?>

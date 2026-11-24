@@ -31,6 +31,7 @@ JS + custom CSS.
 13. [Notable Gaps / Observations](#13-notable-gaps--observations)
 14. [Complete Feature List (Condensed)](#14-complete-feature-list-condensed)
 15. [Flows & Logic Summaries](#15-flows--logic-summaries)
+16. [Change Report — 24 November 2026](#16-change-report--24-november-2026)
 
 ---
 
@@ -846,5 +847,107 @@ GET|POST /admin/inventory → date + bulk stock save
 ```
 
 ---
+
+## 16. Change Report — 24 November 2026
+
+This section records the 29 requested changes and how they were implemented.
+The original sections above remain the historical inventory of the codebase;
+where a feature below replaces an older one, this section wins.
+
+### 16.1 Summary of changes
+
+| # | Request | Implementation |
+|---|---------|----------------|
+| 1 | Remove "I am a student/teacher" in registration | Removed the role selector from `views/auth/register.php`; `AuthController::register()` now always creates a `student` (customer) account. Teacher accounts can still be provisioned by the school. |
+| 2 | Password visibility control | Added an eye / ✕ toggle to the password and confirm-password fields in registration and login (`data-password-toggle`), driven by `public/assets/js/ui.js` and `.password-field` styles. |
+| 3 | Category slider → arrows / drag | The category chips are now inside `[data-category-scroll]` with left/right arrow buttons and pointer-drag scrolling in `ui.js`. |
+| 4 | Retain header on admin → kitchen queue | The shared `site-header` is no longer hidden on `.page-kitchen`; the admin nav includes a "Kitchen queue" link, so the header stays visible across the switch. |
+| 5 | Remove duplicated section/page navigation | Removed the customer sidebar and the per-page `admin-tabs`; one shared header nav now serves customers, staff and admins. |
+| 6 | "Sold out today" → recorded shift times | New `service_shifts` table and `ServiceShift` model. The admin dashboard has Start/End datetime inputs; saved times feed the dashboard record and graph. |
+| 7 | Graph in admin | Added a 7-day orders/revenue bar chart (`Order::salesTrend()`, `.sales-chart`) to the admin dashboard. |
+| 8 | Edit opens a dropdown | Admin item Edit now opens an inline dropdown panel below the catalogue row instead of the drawer above the table (`data-edit-toggle` / `data-edit-panel`). |
+| 9 | Merge inventory into menu items; remove daily inventory | Stock fields moved onto `menu_items`; `MenuItem` owns deduct/release/bulk-stock logic; `Inventory` model, `InventoryController`, `views/admin/inventory_manage.php`, and their routes were removed. Data was copied across by the migration, then `daily_inventory` was dropped. |
+| 10 | Move "Sold out today" into menu items | The count is on the Menu items stats row, stock is editable in that table, and the customer menu shows a "Sold out today" badge beside the item count. |
+| 11 | Remove kitchen phases | Removed the New/Preparing/Ready columns and filter buttons; the board renders only order cards. |
+| 12 | Brief pop-up notification banner | Flash messages are now fixed-position auto-dismissing toasts with a close button, including add/delete/archive item actions. |
+| 13 | Separate data per account | Each user gets their own localStorage cart key (`Order::cartStorageKey($userId)`); orders were already scoped by `user_id`, so invoices cannot mix between accounts. |
+| 14 | Pickup time at actual handover | Removed the pickup-slot selector from the cart. `pickup_time` is NULL at checkout and stamped when staff complete an order; it appears on the printable staff invoice. |
+| 15 | View receipt UI tidy-up | Removed the duplicate status badge and live indicator, reorganised the facts panel, and made the back action primary. |
+| 16 | Remove "add more items" in cart | Removed the button from the cart header. |
+| 17 | Remove tracker icon; stay in History | Removed "Active order" / "Tracking" links; receipts use `page-orders`, keeping the History tab highlighted. |
+| 18 | Back button in receipt | Added a "← Back to order history" button at the top of the receipt. |
+| 19 | Remove "Open cart" in history | Removed from the order-history header actions. |
+| 20 | Remove pickup time in receipt details | Replaced with payment method and an "Collected" value shown only after handover. |
+| 21 | Search bar as icon | The menu search collapses to a magnifier button that expands the form on click. |
+| 22 | SkipLyne icon in banner | The menu promo SVG was replaced with a dashed placeholder slot (`data-promo-logo`) commented for the real icon. |
+| 23 | Mode of payment in cart | Cash / Cashless radio group at checkout, stored in `orders.payment_method`; cashless reveals the uploaded QR. |
+| 24 | Remove staff live/active indicators | Removed `.kitchen-live`, the active-order counter and their JS updates. Polling continues silently. |
+| 25 | Remove refresh button | Removed the manual Refresh control from the kitchen queue. |
+| 26 | Remove "student" in recent orders | The admin recent-orders table no longer renders role labels. |
+| 27 | Remove "admin · today" | Removed that eyebrow from the admin dashboard. |
+| 28 | Remove active/pending tracker | Removed the Active/Pending Orders KPI card from the dashboard. |
+| 29 | Admin QR upload | New `app_settings` table + `Setting` model; admin dashboard can upload/remove a QR image, shown at cashless checkout and on invoices. This report is the requested `.md` submission. |
+
+### 16.2 Database migration
+
+Run once (already applied to the local development database during this work):
+
+```bash
+mysql -u root -p skipline_db < database/migration_20261124.sql
+```
+
+The migration:
+
+- adds `stock_total`, `stock_remaining`, `low_stock_threshold` to `menu_items`,
+  copying the newest `daily_inventory` row for each item, then drops
+  `daily_inventory`;
+- creates `service_shifts` (shift start/end per date) and `app_settings` (QR path);
+- makes `orders.pickup_time` nullable and adds
+  `payment_method ENUM('cash','cashless') DEFAULT 'cash'`.
+
+`database/schema.sql` was updated to describe the final state, so fresh installs
+do not need the migration.
+
+### 16.3 New / removed files
+
+- Added: `database/migration_20261124.sql`, `src/Models/ServiceShift.php`,
+  `src/Models/Setting.php`, `views/staff/invoice.php`,
+  `public/assets/css/updates.css`, `public/assets/css/invoice.css`,
+  `public/assets/js/ui.js`.
+- Removed: `src/Models/Inventory.php`,
+  `src/Controllers/Admin/InventoryController.php`,
+  `views/admin/inventory_manage.php`.
+- Updated: front controller routes, auth/menu/order/staff/admin controllers,
+  `Order`/`MenuItem` models, all role layouts/views, schema and this report.
+
+### 16.4 Assumptions made
+
+- "Students/teachers are customers": self-registration no longer asks for a
+  role and defaults to `student`; existing teacher accounts remain unchanged.
+- "Edit dropdown": implemented as an inline panel under the selected catalogue
+  row (not a modal or AJAX loader).
+- "Sold out today → shift": interpreted as replacing the flag with recorded
+  service start/end times; the sold-out count remains as a stock indicator.
+- "Staff prints the invoice": added a printable invoice route reachable from
+  completed order cards; completing an order is the handover event that stamps
+  the actual pickup time.
+- QR images are stored under `public/assets/uploads/qr/` and served as static
+  files; the existing uploads `.htaccess` blocks script execution.
+
+### 16.5 Verification performed
+
+- `php -l` passed on every PHP file in `src/`, `views/`, `public/` and `config/`.
+- Browser smoke tests (headless Chromium) for all roles:
+  - admin: dashboard graph, shift save, QR upload/remove, stock save, edit
+    dropdown, no "admin · today", no role label, one header nav;
+  - customer: registration without role field, password toggle, icon search,
+    category arrows, per-user cart, cashless QR reveal, order placement with no
+    pickup slot, history/receipt navigation with History tab active;
+  - staff/admin: kitchen queue with cards only (no phase columns, live badge,
+    active count or refresh button), header retained, status transitions,
+    completion timestamp and printable invoice.
+- No console errors or 5xx responses were observed in those runs.
+- One test order (`SL-261124-8F835C`) was placed and completed while verifying
+  checkout, handover and invoice behaviour.
 
 *End of Complete Feature Report.*
